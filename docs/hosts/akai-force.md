@@ -90,6 +90,17 @@ El kernel arranca con `isolcpus=2-3`. Es `PREEMPT_RT` con `HZ=1000`. [Force]
   - con el gadget, sin probar. Bajaría la latencia de MPC; el periodo del gadget en la Pi es independiente.
 - El kernel no trae `snd-aloop`: en la Force no se puede crear una tarjeta virtual. Sí trae `USB_F_UAC2`, configfs y `DWC2` en modo dual, y MPC enlaza `libusbgx` (su gadget del Controller Mode [ext]).
 
+## Plugins VST de terceros [Force]
+
+Ordenados el 2026-12-08, a petición del usuario:
+
+- **Plugin Manager:** la de poloq, actualizada a 1.2.0. Ya no está en el catálogo de sd88me (`https://sd88me.github.io/mpc-vst-plugins/catalog.json`); la sustituye «Open MPC Plugin Manager» 2.3.1, que no se ha instalado porque trae un servidor web que arranca con la Force.
+- **Dónde instala:** en `/media/az01-internal/Synths` (= `/data/Synths`), y anota lo instalado en `/media/az01-internal/.pluginmgr-installed`. Esa carpeta no estaba en `SynthContentLocations` de `MPC.settings`, y según el instalador de sd88me así los plugins cargan sin su pantalla. Se añadió a la lista; copia previa en `MPC.settings.bak-rpi-audio-batch-20261208-154904`.
+- **Copias viejas en el SSD:** las que el catálogo tiene se reinstalaron en su última versión en el disco interno, con sus instaladores (`-n -t /media/az01-internal/Synths`, un solo paro de MPC), y se borraron del SSD. Las ROMs de JV-880 y Clementine-XT se copiaron antes a las carpetas nuevas, comprobadas con SHA256.
+- **Se instalaron además 23 instrumentos del catálogo** (OB-Xd MPC, Odin 2, Profit-5, Profit-08, JN-106, Hera, SurgeXXL, VADER, Model-72, MS20XXL, Denis, LXRXXL, Percolator, TR-MPC 1.3.0, Drum Map, sfizz, PotentialBreaks, Resonator, Modal Voice, Macro Osc, Wurl, Frodhes y Grainology). Quedan 68 entradas en `pluginList-arm`, sin UIDs repetidos.
+- **Siguen en `/media/AKAI_SSD/Synths`** los que no tienen versión armv7 en el catálogo: Kars, Nekobi, GlueBus, SP1200, Velvet Space, Fader FX, carp 2000, FSVR (desactivado), Machinemodule, Monomodule, la Plugin Manager de poloq y el rpi-audio Panel.
+- **Sin ver en pantalla** [?]: que los plugins del disco interno muestren su pantalla tras añadir la carpeta, y que JV-880 y Clementine-XT encuentren sus ROMs.
+
 ## ¿Varias interfaces a la vez?
 
 | Opción | Estado |
