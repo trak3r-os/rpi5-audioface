@@ -148,9 +148,11 @@ Lo que ve MPC con la escena 3 de la Pi del usuario, guardada el 2026-12-11. Es d
 | 2 | ZERO-OS |
 | 3 | Tracker |
 | 4 | o3Chords |
+| 5 | GP-150 |
+| 6–8 | Libres |
 
 - **El Tracker, tras reiniciar, usa su mapa de fábrica**: T1–T6 en sus canales 1–6 y el Master en 7–8. La escena sigue ese mapa desde el 2026-12-11; si se cambia el mapa de stems del Tracker en ejecución, hay que cambiar también las rutas. [Pi]
-- Los puertos MIDI se reparten por identidad y se guardan (`slots.json`, clave `midi`): no cambian al reiniciar ni al desenchufar. Con 4 puertos y el de control, caben tres dispositivos; la GP-150 en modo completo se queda `parked` (sin puerto). Subir `GADGET_MIDI_PORTS` obliga a reenumerar el gadget. [Pi]
+- Los puertos MIDI se reparten por identidad y se guardan (`slots.json`, clave `midi`): no cambian al reiniciar ni al desenchufar. Desde `03eb9d0` un puerto guardado de un dispositivo ausente no se da a otro (el nuevo queda `parked` hasta que se le fije uno con `assign … midi=K`). Desde `cfa44d3` el gadget tiene 8 puertos. [Pi]
 - MPC enseña los puertos como «rpi-audio MIDI N»: `f_midi` del kernel 6.18 no tiene atributo para nombrar los jacks (`iJack`), así que el nombre de cada dispositivo no llega al host. Hará falta un `f_midi` parcheado y ver si la Force y MPC usan esos nombres. [Pi], [?]
 - El mezclador (sin número de serie) y la ZERO-OS (serie `000001`, descartado por genérico) se identifican por el puerto USB: si se cambian de puerto, son otro dispositivo y pierden ruta, nombre y puerto MIDI. Hoy: mezclador en el USB-A `3-2`, ZERO-OS en el puerto `1-1.4.1` del hub de 7 puertos. [Pi]
 
