@@ -131,7 +131,7 @@ Lo que ve MPC con la escena 3 de la Pi del usuario, guardada el 2026-12-11. Es d
 | Entrada de MPC | Origen | Nombre en la Pi |
 |---|---|---|
 | IN 1–2 | Entradas analógicas de la Force (add-on `mpc_internal_io`) | — |
-| IN 3–4 | Tracker 1–2 (Master) | Tracker (track3r-os) |
+| IN 3–4 | **Mezcla de todo lo de la Pi**: Tracker 1–2 (Master) + Mixer + GP-150 1–2 + ZERO-OS, sumados en JACK sin nivel por ruta (desde el 2026-12-11). Las pistas T1–T6 no se suman: ya van en el Master | — |
 | IN 5–6 | Mezclador PCM2902 | Mixer |
 | IN 7–8 | GP-150, canales 1–2 | Guitar Rig (Amp L, Amp R) |
 | IN 9–14 | Tracker 3–8 (T1–T6) | Tracker (track3r-os) |

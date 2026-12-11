@@ -9,7 +9,8 @@
 - [Pi] **GP-150 reconectada** en modo completo (6 in / 4 out, con MIDI) en el USB-A `3-1`; su MIDI queda `parked`: los 4 puertos del gadget están ocupados (control, ZERO-OS, Tracker, o3Chords).
 - [Pi] A petición del usuario: nombres «ZERO-OS», «o3Chords» y «Mixer» (el mezclador tenía el nombre en la clave vieja de la Pi 4, que se borró); ruta **ZERO-OS → IN 15–16**; **escena 3 guardada** con las 9 rutas, los nombres y los puertos MIDI. Comprobado en JACK: IN 3–16 alimentadas como en el mapa de `docs/hosts/akai-force.md`. El perfil `akai-force` sigue «partial» solo por claves viejas de la Pi 4 (`usb-1-1.1.3.4-0d8c:0014`, `usb-1-2-08bb:2902`, MIDI `usb-1-2-0944:010f`).
 - [Pi] El `f_midi` del kernel no permite nombrar los puertos (`iJack`): MPC sigue viendo «rpi-audio MIDI 1–4». Los nombres de canal de `f_uac2` son una sola cadena para todos los canales; MPC usa sus propios «Input N» [est].
-- **Sin oír:** ZERO-OS en IN 15–16, la GP-150 en IN 7–8 ni el MIDI de ZERO-OS/o3Chords en MPC.
+- [Pi] Después, a petición del usuario: **IN 3–4 lleva la mezcla de todo lo de la Pi** (Tracker Master + Mixer + GP-150 1–2 + ZERO-OS; sin T1–T6, que ya van en el Master). Cada fuente sigue también en su par propio. Escena 3 guardada otra vez (12 rutas); conexiones comprobadas en JACK. Sin nivel por ruta: **sin medir si satura**.
+- **Sin oír:** la mezcla de IN 3–4, ZERO-OS en IN 15–16, la GP-150 en IN 7–8 ni el MIDI de ZERO-OS/o3Chords en MPC.
 - **Siguiente, si el usuario quiere:** `f_midi` parcheado con nombres de jack (primero contra el portátil); más puertos MIDI (`GADGET_MIDI_PORTS`, reenumera el gadget); que ZERO-OS anuncie un serie único (en `zero-synth`, fuera de este repo).
 
 ## Actualización del 20 de noviembre: el Tracker no se oía en la Force, y entradas nuevas
