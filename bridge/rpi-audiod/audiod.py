@@ -116,7 +116,7 @@ def free_start(size, total, taken, align=2):
     return None
 
 
-def allocate(present, saved, sizes_saved, total, reserved, align=2, preferred=None):
+def allocate(present, saved, sizes_saved, total, reserved, align=2, preferred=None, steal=True):
     """Gives each present device a block of gadget channels in one direction.
 
     present: {identity: channels} for the devices plugged in now, in the order they appeared.
@@ -128,6 +128,8 @@ def allocate(present, saved, sizes_saved, total, reserved, align=2, preferred=No
     preferred: {identity: start} from device profiles, tried first for a device with no
     saved block, and only where the block is free of other devices, absent ones included;
     those devices are placed before the rest.
+    steal=False never takes a block from an absent device: with no other free block, the new
+    device is parked.
     Returns (assigned {identity: start}, parked [identity], saved')."""
     taken = set(reserved)
     assigned, parked, saved = {}, [], dict(saved)
@@ -146,7 +148,7 @@ def allocate(present, saved, sizes_saved, total, reserved, align=2, preferred=No
         start = preferred.get(dev)
         if start is None or start < 1 or start + size - 1 > total or block(start, size) & (taken | absent):
             start = free_start(size, total, taken | absent, align)
-        if start is None:
+        if start is None and steal:
             start = free_start(size, total, taken, align)
         if start is None:
             parked.append(dev)

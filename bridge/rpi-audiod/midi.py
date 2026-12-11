@@ -103,10 +103,13 @@ def endpoints(clients, cards):
 def assign_cables(present, saved, ports, control):
     """(assigned {endpoint: cable}, parked [endpoint], saved') for the endpoints present, in
     order. With one cable all of them share it; otherwise they are allocated one cable each
-    like audio blocks, around the control cable."""
+    like audio blocks, around the control cable. Unlike audio, a cable saved for an absent
+    endpoint is never handed to another one: the host keeps seeing each device on its own
+    cable, and an endpoint with no free cable stays parked until one is pinned for it."""
     if ports == 1:
         return {ep: 1 for ep in present}, [], saved
-    return allocate({ep: 1 for ep in present}, saved, {ep: 1 for ep in saved}, ports, [control], align=1)
+    return allocate({ep: 1 for ep in present}, saved, {ep: 1 for ep in saved}, ports, [control],
+                    align=1, steal=False)
 
 
 def wanted_subscriptions(eps, assigned, caps, gadget_client, configured):
@@ -466,7 +469,11 @@ def apply_command(state, cmd):
             if cmd.arg(key) is not None:
                 state.setdefault(key, {})[device] = cmd.arg(key)
         if cmd.arg("midi") is not None:
-            state.setdefault("midi", {})[f"{device}/{port}"] = cmd.arg("midi")
+            # A pinned cable belongs to this endpoint alone: whoever else had it saved loses it.
+            cables = state.setdefault("midi", {})
+            for other in [ep for ep, k in cables.items() if k == cmd.arg("midi")]:
+                del cables[other]
+            cables[f"{device}/{port}"] = cmd.arg("midi")
     elif cmd.verb == "mute":
         muted = state.setdefault("mute", {})
         side = set(muted.get(cmd.arg("direction"), []))

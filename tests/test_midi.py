@@ -134,9 +134,13 @@ def test_assign_cables_sticky_around_control():
     # An absent endpoint keeps its cable while there is another free one...
     assigned, _, saved = midi.assign_cables(["c/0"], saved, 4, 1)
     assert assigned == {"c/0": 4} and saved == {"a/0": 2, "b/0": 3, "c/0": 4}
-    # ...and loses it when there is not; a returning endpoint gets its own back.
+    # ...and keeps it when there is not: the newcomer is parked instead, so the host never
+    # sees another device on an absent one's cable.
     assigned, parked, saved = midi.assign_cables(["c/0", "d/0"], saved, 4, 1)
-    assert assigned == {"c/0": 4, "d/0": 2} and not parked and saved == {"b/0": 3, "c/0": 4, "d/0": 2}
+    assert assigned == {"c/0": 4} and parked == ["d/0"] and saved == {"a/0": 2, "b/0": 3, "c/0": 4}
+    # The absent endpoint comes back to its own cable.
+    assigned, parked, _ = midi.assign_cables(["c/0", "d/0", "a/0"], saved, 4, 1)
+    assert assigned == {"c/0": 4, "a/0": 2} and parked == ["d/0"]
     # No cable left: parked.
     assigned, parked, _ = midi.assign_cables(["a/0", "b/0"], {}, 2, 1)
     assert assigned == {"a/0": 2} and parked == ["b/0"]
@@ -344,6 +348,12 @@ def test_apply_assign():
     assert state == {"in": {"other": 1}, "mute": {"in": [], "out": []}}
     new, _ = midi.apply_command(new, midi.parse_command(f"assign {GP} midi=4"))
     assert new["midi"] == {f"{GP}/1": 2, f"{GP}/0": 4} and new["in"][GP] == 3
+
+
+def test_apply_assign_midi_takes_the_cable_from_whoever_had_it():
+    state = {"midi": {"a/0": 2, "b/0": 2, "c/0": 3}}
+    new, reply = midi.apply_command(state, midi.parse_command("assign z midi=2"))
+    assert reply == "ok" and new["midi"] == {"c/0": 3, "z/0": 2}
 
 
 def test_apply_mute_and_volume():

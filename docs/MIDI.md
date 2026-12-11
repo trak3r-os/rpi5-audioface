@@ -33,7 +33,8 @@ Details: `docs/hw/2026-10-30-f4-midi.md`.
 - **MIDI endpoints:** every sequencer port of a USB sound card is a MIDI endpoint. Its identity is `IDENTITY/P`: the device identity (the same one the audio uses) and the port number, for example `usb-1234:5678-ABC/0`.
 - **Assignment:** each endpoint gets a cable other than the control cable, fixed per identity. Assignments are stored in `slots.json` under `"midi"`. They are handed out like audio channels, but one at a time and without pair alignment.
   - An endpoint that comes back gets its cable back.
-  - A new endpoint takes the first free cable that has no saved absent endpoint. If there is none, it takes the cable of an absent endpoint. If that fails too, it is parked.
+  - A new endpoint takes the first free cable that has no saved absent endpoint. If there is none, it is parked: a cable saved for an absent endpoint is never handed to another one, so the host always sees each device on the same cable. (Audio channels, by contrast, can take the block of an absent device.)
+  - To give a parked endpoint a cable, pin one with `assign`. Pinning a cable removes it from any other endpoint that had it saved.
 - **With a single cable** (`GADGET_MIDI_PORTS=1`), all endpoints share cable 1 with the control. This is for hosts that only use one cable.
 - `rpi-audiod assign IDENTITY/P --midi K` pins a cable. Without `/P`, port 0 is meant.
 
