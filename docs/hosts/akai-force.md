@@ -126,16 +126,18 @@ Ordenados el 2026-12-08, a petición del usuario:
 
 ## Mapa de canales de esta instalación (escena 3 «Force + Tracker»)
 
-Lo que ve MPC con la escena 3 de la Pi del usuario, guardada el 2026-12-11. Es de esta instalación, no un valor por defecto de rpi-audio. Rutas comprobadas en JACK ese día [Pi]; de oído, solo lo que se diga en `docs/STATUS.md`.
+Lo que ve MPC con la escena 3 de la Pi del usuario, reordenada a petición del usuario el 2026-12-11: la mezcla en 3–4 y luego un bloque por dispositivo. Es de esta instalación, no un valor por defecto de rpi-audio. Rutas comprobadas en JACK ese día [Pi]; de oído, solo lo que se diga en `docs/STATUS.md`.
 
 | Entrada de MPC | Origen | Nombre en la Pi |
 |---|---|---|
 | IN 1–2 | Entradas analógicas de la Force (add-on `mpc_internal_io`) | — |
-| IN 3–4 | **Mezcla de todo lo de la Pi**: Tracker 7–8 (Master) + Mixer + GP-150 1–2 + ZERO-OS, sumados en JACK sin nivel por ruta (desde el 2026-12-11). Las pistas T1–T6 no se suman: ya van en el Master | — |
-| IN 5–6 | Mezclador PCM2902 | Mixer |
-| IN 7–8 | GP-150, canales 1–2 | Guitar Rig (Amp L, Amp R) |
-| IN 9–14 | Tracker 1–6 (T1–T6) | Tracker (track3r-os) |
-| IN 15–16 | Pi Zero con ZERO-OS (sinte) | ZERO-OS |
+| IN 3–4 | **Mezcla de todo lo de la Pi**: Tracker Master + GP-150 1–2 + Mixer + ZERO-OS, sumados en JACK sin nivel por ruta. Las pistas T1–T6 no se suman: ya van en el Master | — |
+| IN 5–6 | Tracker 7–8 (Master) | Tracker: Master L/R |
+| IN 7–12 | Tracker 1–6 (T1–T6) | Tracker: T1…T6 |
+| IN 13–14 | GP-150 1–2 | Guitar Rig: Amp L/R |
+| IN 15–16 | Mezclador PCM2902 | Mixer: Mixer L/R |
+| IN 17–18 | Pi Zero con ZERO-OS (sinte) | ZERO-OS: Synth L/R |
+| IN 19–26 | Libres (la GP-150 tiene 3–6 sin enrutar) | — |
 
 | Salida de MPC | Destino |
 |---|---|
