@@ -137,10 +137,26 @@ The picture with signal uses example data. Seeing `--` with no active audio engi
 
 1. Press the encoder on Overview to open the menu.
 2. Turn to **Connections**, then press.
-3. Choose **USB host**, **WiFi**, or a device.
+3. Choose **USB host**, **WiFi**, a device, or **Host map** (last in the list).
 4. Turn to see the lower detail rows. BACK returns to the list.
 
 WiFi details show connection state, connection name, IP address and signal. USB details distinguish a connected host from an active audio bridge.
+
+### What the host sees: Host map
+
+The host only sees numbers: "Input 7", "rpi-audio MIDI 3". USB cannot carry the names of the devices behind them. **Connections → Host map** lists, one row per stereo pair or MIDI cable, what is behind each number:
+
+```
+IN 1-2 reserved
+IN 3-4 Tracker 7-8 + Mixer 1-2 + ZERO-OS 1-2 (absent)
+IN 5-6 Tracker 7-8
+OUT 11-12 Tracker 1-2
+MIDI 1 control
+MIDI 2 ZERO-OS (absent)
+MIDI 6-8 free
+```
+
+A pair with several devices is their sum. `(absent)` marks a device that keeps its place while it is unplugged. The same list, with channel names, comes from `rpi-audiod map` on the Pi.
 
 ### Bottom-bar indicators
 
@@ -457,7 +473,7 @@ Menu
   Levels & mute    physical device → mute or edit available levels
   MIDI             choose sender → select receivers
   Scenes           slot → Load / Save here... → confirm saving
-  Connections      USB host / WiFi / physical devices and their details
+  Connections      USB host / WiFi / physical devices and their details / Host map
   Status           Machine & buffers / All inputs / All outputs / WiFi
                    Profile readiness / Session counters / Recent events
                    USB ports

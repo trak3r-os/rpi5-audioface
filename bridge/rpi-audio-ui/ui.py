@@ -1020,6 +1020,7 @@ class Connections(Menu):
             mode = {"Local DAC": "LOC", "Audio + MIDI": "A+M", "Full duplex": "I/O",
                     "Capture only": "IN", "Playback only": "OUT", "MIDI only": "MID", "Unknown": "?"}[device_mode(dev)]
             rows.append((f"{mode} {device_label(dev)}", dev.get("card") or dev["identity"]))
+        rows.append(("Host map", HostMap))
         return rows
 
     def select(self, ui, payload, status, now):
@@ -1036,6 +1037,41 @@ class Info(Menu):
 
     def items(self, ui, status, now):
         return [(text, None) for text in self.details(ui, status)]
+
+
+def _span(prefix, first, last):
+    return f"{prefix} {first}" if first == last else f"{prefix} {first}-{last}"
+
+
+def host_map_lines(hmap):
+    """The daemon's host map (status "host_map", hostmap.py) as one line per channel pair or MIDI cable:
+    what the host sees as "Input 7" or "rpi-audio MIDI 3", and which device is behind it."""
+    def end(e):
+        text = e.get("name", "?") + (f" {_span('', e['first'], e['last']).strip()}" if "first" in e else "")
+        return text + ("" if e.get("present", True) else " (absent)")
+    lines = []
+    for prefix, rows in (("IN", hmap.get("inputs", [])), ("OUT", hmap.get("outputs", []))):
+        for r in rows:
+            what = " + ".join(end(e) for e in r.get("ends", [])) if r.get("state") == "routed" else r.get("state")
+            lines.append(f"{_span(prefix, r['first'], r['last'])} {what}")
+    for c in (hmap.get("midi") or {}).get("cables", []):
+        what = {"control": "control", "free": "free"}.get(c.get("state")) or \
+            c.get("name", "?") + ("" if c.get("present", True) else " (absent)")
+        lines.append(f"{_span('MIDI', c['cable'], c.get('last', c['cable']))} {what}")
+    parked = (hmap.get("midi") or {}).get("parked")
+    if parked:
+        lines.append("MIDI parked: " + ", ".join(parked))
+    return lines
+
+
+class HostMap(Info):
+    """What the USB host sees on each input/output pair and MIDI cable, and the device behind it."""
+    title = "Host map"
+    icon = "usb"
+
+    def details(self, ui, status):
+        hmap = status.get("host_map")
+        return host_map_lines(hmap) if hmap else ["No map yet:", "audio service idle"]
 
 
 class USBInfo(Info):

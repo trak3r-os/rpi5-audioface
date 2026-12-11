@@ -59,6 +59,7 @@ import tomllib
 from pathlib import Path
 
 import audiod
+import hostmap
 import midi
 import midiroute
 import presets
@@ -1806,6 +1807,10 @@ class Daemon:
         selected = load_slots().get('host_profile') or 'default'
         data['profile_readiness'] = data['host_profile_details'].get(selected, {}).get('readiness') or {
             'state': 'error', 'issues': [{'code': 'profile', 'identity': '', 'message': 'Host profile is missing'}]}
+        try:
+            data['host_map'] = hostmap.build(load_slots(), data)
+        except Exception as e:  # the map is a view: it must never cost the status
+            log(f"host map: {e!r}")
         return data
 
     # --- main loop ---------------------------------------------------------------------
@@ -1899,6 +1904,16 @@ def print_native_bridge(m):
         print(f"      native bridge {m.get('state')}: buffer {m.get('fill_min')}/{m.get('fill_avg')}/"
               f"{m.get('fill_max')} frames (min/avg/max, margin {m.get('margin')}), "
               f"{m.get('ppm')} ppm, {m.get('resyncs')} resyncs, late up to {m.get('late_max_us')} us")
+
+def cmd_map(_):
+    """What the USB host sees on each channel pair and MIDI cable, and where it comes from (hostmap.py)."""
+    try:
+        s = json.loads(STATUS.read_text())
+    except (OSError, ValueError):
+        sys.exit("rpi-audiod: no status; is rpi-audiod.service running?")
+    hmap = s.get("host_map") or hostmap.build(load_slots(), s)
+    print("\n".join(hostmap.lines(hmap, s.get("host_profile"))))
+
 
 def cmd_status(_):
     try:
@@ -2075,6 +2090,7 @@ def main():
     sub = p.add_subparsers(dest="cmd")
     sub.add_parser("run")
     sub.add_parser("status")
+    sub.add_parser("map", help="what the USB host sees on each channel pair and MIDI cable")
     sub.add_parser("doctor")
     e = sub.add_parser("engine")
     e.add_argument("mode", choices=("host", "standalone", "hub"))
@@ -2116,6 +2132,8 @@ def main():
     args = p.parse_args()
     if args.cmd == "status":
         return cmd_status(args)
+    if args.cmd == "map":
+        return cmd_map(args)
     if args.cmd == "doctor":
         return cmd_doctor(args)
     if args.cmd == "engine":

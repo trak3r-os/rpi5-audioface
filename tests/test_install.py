@@ -51,7 +51,7 @@ def test_fresh_install_lays_out_files(root):
     for name in ("rpi-audio-gadget", "rpi-audio-keepalive", "tonegen.py", "rpi-audiod"):
         assert os.access(lib / name, os.X_OK), name
     for name in ("audiod.py", "midi.py", "midiroute.py", "presets.py", "routing.py", "usb.py",
-                 "outputs.py", "sdpserver.py", "incidents.py", "readiness.py"):
+                 "outputs.py", "sdpserver.py", "incidents.py", "readiness.py", "hostmap.py"):
         assert (lib / name).is_file(), name
     assert (lib / "network/network.cpp").is_file()
     assert (lib / "audio/gain.c").is_file()

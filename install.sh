@@ -394,7 +394,7 @@ install -m 644 "$here/bridge/rpi-audiod/audiod.py" "$here/bridge/rpi-audiod/midi
   "$here/bridge/rpi-audiod/usb.py" "$here/bridge/rpi-audiod/outputs.py" \
   "$here/bridge/rpi-audiod/sdpserver.py" "$here/bridge/rpi-audiod/incidents.py" \
   "$here/bridge/rpi-audiod/readiness.py" "$here/bridge/rpi-audiod/sdnotify.py" "$here/bridge/rpi-audiod/persist.py" \
-  "$LIB/"
+  "$here/bridge/rpi-audiod/hostmap.py" "$LIB/"
 ln -sf /usr/local/lib/rpi-audio/rpi-audiod "$BIN/rpi-audiod"
 ln -sf /usr/local/lib/rpi-audio/rpi-audio-persist "$BIN/rpi-audio-persist"
 # The display service: its own folder, since its module names (ui, inputs, render...) are generic.

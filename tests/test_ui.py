@@ -689,3 +689,30 @@ def test_usb_latency_is_chosen_from_outputs_and_offers_the_restart_that_applies_
     assert 'USB latency: low *' in text(u, st)[2]
     press(u, st, 'push', 'cw', 'push')           # low again, still pending: offer the restart again
     assert press(u, st, 'cw', 'push') == ['system reboot']
+
+
+def test_connections_ends_with_the_host_map():
+    u = display.UI()
+    u.hardware = {"devices": []}
+    hmap = {"channels": 26,
+            "inputs": [{"first": 1, "last": 2, "state": "reserved", "ends": []},
+                       {"first": 3, "last": 4, "state": "routed", "ends": [
+                           {"name": "Tracker", "first": 7, "last": 8, "present": True},
+                           {"name": "ZERO-OS", "first": 1, "last": 2, "present": False}]},
+                       {"first": 5, "last": 26, "state": "free", "ends": []}],
+            "outputs": [{"first": 1, "last": 2, "state": "routed",
+                         "ends": [{"name": "pHAT DAC", "first": 1, "last": 2}]}],
+            "midi": {"ports": 8, "control": 1, "parked": ["GP-150"],
+                     "cables": [{"cable": 1, "state": "control"},
+                                {"cable": 2, "state": "device", "name": "ZERO-OS", "present": False},
+                                {"cable": 3, "last": 8, "state": "free"}]}}
+    assert display.host_map_lines(hmap) == [
+        "IN 1-2 reserved", "IN 3-4 Tracker 7-8 + ZERO-OS 1-2 (absent)", "IN 5-26 free", "OUT 1-2 pHAT DAC 1-2",
+        "MIDI 1 control", "MIDI 2 ZERO-OS (absent)", "MIDI 3-8 free", "MIDI parked: GP-150"]
+    st = {"host_map": hmap}
+    press(u, st, *("cw",) * 5, "confirm")
+    assert u.screen.title == "Connections"
+    press(u, st, "cw", "cw", "confirm")
+    assert u.screen.title == "Host map"
+    assert any("IN 1-2 reserved" in line for line in text(u, st))
+    assert "No map yet:" in "".join(text(u, {}))

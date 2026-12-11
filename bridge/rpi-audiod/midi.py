@@ -368,6 +368,7 @@ def status_reply(data, limit=STATUS_LIMIT):
     if len(text.encode()) <= limit:
         return text
     data = copy.deepcopy(data)
+    data.pop("host_map", None)  # a view of routes, devices and names, which stay
     data.pop("session", None)
     data.pop("profile_readiness", None)
     data.pop("engine", None)

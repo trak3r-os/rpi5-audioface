@@ -174,6 +174,8 @@ Besides what was already there, `status` (the SysEx reply and `status.json`) car
 
 `rpi-audiod status` shows the names (the device's and its channels') and the saved presets.
 
+`host_map` (root) is the same information turned around: what the host sees on each channel pair and MIDI cable, and which device channels or which device are behind it, absent ones included. `rpi-audiod map` prints it, and the display shows it in **Connections → Host map**. It is the first key dropped when the status reply does not fit one SysEx message.
+
 ## Stored state (`/var/lib/rpi-audio/slots.json`)
 
 ```json
