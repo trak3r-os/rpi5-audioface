@@ -124,6 +124,35 @@ Ordenados el 2026-12-08, a petición del usuario:
 | [sd88me/mpc-vst-plugins](https://github.com/sd88me/mpc-vst-plugins) `docs/NOTES.md` | Notas sobre la Force: hilos de audio, trampas de `LD_PRELOAD` (un add-in que exporte `dlsym` rompe a los demás) | — |
 | [TheKikGen/MPCLiveXplore-libs](https://github.com/TheKikGen/MPCLiveXplore-libs) | Solo MIDI (`tkgl_anyctrl`), no toca el PCM | CC BY-NC 4.0: no es compatible con GPL |
 
+## Mapa de canales de esta instalación (escena 3 «Force + Tracker»)
+
+Lo que ve MPC con la escena 3 de la Pi del usuario, guardada el 2026-12-11. Es de esta instalación, no un valor por defecto de rpi-audio. Rutas comprobadas en JACK ese día [Pi]; de oído, solo lo que se diga en `docs/STATUS.md`.
+
+| Entrada de MPC | Origen | Nombre en la Pi |
+|---|---|---|
+| IN 1–2 | Entradas analógicas de la Force (add-on `mpc_internal_io`) | — |
+| IN 3–4 | Tracker 1–2 (Master) | Tracker (track3r-os) |
+| IN 5–6 | Mezclador PCM2902 | Mixer |
+| IN 7–8 | GP-150, canales 1–2 | Guitar Rig (Amp L, Amp R) |
+| IN 9–14 | Tracker 3–8 (T1–T6) | Tracker (track3r-os) |
+| IN 15–16 | Pi Zero con ZERO-OS (sinte) | ZERO-OS |
+
+| Salida de MPC | Destino |
+|---|---|
+| OUT 1–2 | pHAT DAC de la Pi |
+| OUT 11–12 | Retorno del Tracker |
+
+| Puerto MIDI de rpi-audio en MPC | Dispositivo |
+|---|---|
+| 1 | Control de `rpi-audiod` (`docs/MIDI.md`) |
+| 2 | ZERO-OS |
+| 3 | Tracker |
+| 4 | o3Chords |
+
+- Los puertos MIDI se reparten por identidad y se guardan (`slots.json`, clave `midi`): no cambian al reiniciar ni al desenchufar. Con 4 puertos y el de control, caben tres dispositivos; la GP-150 en modo completo se queda `parked` (sin puerto). Subir `GADGET_MIDI_PORTS` obliga a reenumerar el gadget. [Pi]
+- MPC enseña los puertos como «rpi-audio MIDI N»: `f_midi` del kernel 6.18 no tiene atributo para nombrar los jacks (`iJack`), así que el nombre de cada dispositivo no llega al host. Hará falta un `f_midi` parcheado y ver si la Force y MPC usan esos nombres. [Pi], [?]
+- El mezclador (sin número de serie) y la ZERO-OS (serie `000001`, descartado por genérico) se identifican por el puerto USB: si se cambian de puerto, son otro dispositivo y pierden ruta, nombre y puerto MIDI. Hoy: mezclador en el USB-A `3-2`, ZERO-OS en el puerto `1-1.4.1` del hub de 7 puertos. [Pi]
+
 ## Diagnóstico
 
 Si tiene SSH (MockbaMod), `tools/hosts/akai-force-probe.sh` lee, sin escribir nada:
