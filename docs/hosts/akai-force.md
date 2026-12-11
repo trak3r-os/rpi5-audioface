@@ -131,10 +131,10 @@ Lo que ve MPC con la escena 3 de la Pi del usuario, guardada el 2026-12-11. Es d
 | Entrada de MPC | Origen | Nombre en la Pi |
 |---|---|---|
 | IN 1–2 | Entradas analógicas de la Force (add-on `mpc_internal_io`) | — |
-| IN 3–4 | **Mezcla de todo lo de la Pi**: Tracker 1–2 (Master) + Mixer + GP-150 1–2 + ZERO-OS, sumados en JACK sin nivel por ruta (desde el 2026-12-11). Las pistas T1–T6 no se suman: ya van en el Master | — |
+| IN 3–4 | **Mezcla de todo lo de la Pi**: Tracker 7–8 (Master) + Mixer + GP-150 1–2 + ZERO-OS, sumados en JACK sin nivel por ruta (desde el 2026-12-11). Las pistas T1–T6 no se suman: ya van en el Master | — |
 | IN 5–6 | Mezclador PCM2902 | Mixer |
 | IN 7–8 | GP-150, canales 1–2 | Guitar Rig (Amp L, Amp R) |
-| IN 9–14 | Tracker 3–8 (T1–T6) | Tracker (track3r-os) |
+| IN 9–14 | Tracker 1–6 (T1–T6) | Tracker (track3r-os) |
 | IN 15–16 | Pi Zero con ZERO-OS (sinte) | ZERO-OS |
 
 | Salida de MPC | Destino |
@@ -149,6 +149,7 @@ Lo que ve MPC con la escena 3 de la Pi del usuario, guardada el 2026-12-11. Es d
 | 3 | Tracker |
 | 4 | o3Chords |
 
+- **El Tracker, tras reiniciar, usa su mapa de fábrica**: T1–T6 en sus canales 1–6 y el Master en 7–8. La escena sigue ese mapa desde el 2026-12-11; si se cambia el mapa de stems del Tracker en ejecución, hay que cambiar también las rutas. [Pi]
 - Los puertos MIDI se reparten por identidad y se guardan (`slots.json`, clave `midi`): no cambian al reiniciar ni al desenchufar. Con 4 puertos y el de control, caben tres dispositivos; la GP-150 en modo completo se queda `parked` (sin puerto). Subir `GADGET_MIDI_PORTS` obliga a reenumerar el gadget. [Pi]
 - MPC enseña los puertos como «rpi-audio MIDI N»: `f_midi` del kernel 6.18 no tiene atributo para nombrar los jacks (`iJack`), así que el nombre de cada dispositivo no llega al host. Hará falta un `f_midi` parcheado y ver si la Force y MPC usan esos nombres. [Pi], [?]
 - El mezclador (sin número de serie) y la ZERO-OS (serie `000001`, descartado por genérico) se identifican por el puerto USB: si se cambian de puerto, son otro dispositivo y pierden ruta, nombre y puerto MIDI. Hoy: mezclador en el USB-A `3-2`, ZERO-OS en el puerto `1-1.4.1` del hub de 7 puertos. [Pi]
