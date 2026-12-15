@@ -1,0 +1,11 @@
+[Unit]
+Description=Remount noexec drives that hold a VST2 Plugins folder with exec (rpi-audio)
+After=local-fs.target
+
+[Service]
+ExecStart=/bin/sh /data/rpi-audio-ssd-exec/ssd-exec.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
