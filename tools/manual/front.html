@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>rpi-audio</title>
+<meta name="description" content="A Raspberry Pi that joins your USB audio and MIDI gear into one interface. Try its real display in the page.">
+<style>{{style}}</style></head><body>
+<header class="bar"><div class="wrap"><a class="name" href="#top">rpi-audio</a>
+<a class="wide" href="#modes">Where the sound goes</a><a class="wide" href="#places">The display</a>
+<a class="wide" href="#build">Build one</a><a href="manual/index.html">Guide</a><a href="{{repo}}">GitHub</a></div></header>
+<main id="top">
+
+<section class="hero"><div class="wrap">
+<div>
+<h1>All your USB audio gear through one cable</h1>
+<p class="lead">rpi-audio turns a Raspberry Pi into an audio and MIDI hub. Plug your mixers, instruments and keyboards
+into it, and your computer or sampler sees a single sound card.</p>
+<p class="go"><a href="manual/index.html">Read the guide</a><a href="#build">Build one</a></p>
+</div>
+<div id="panel">
+<div class="board"><i class="hole" style="left:16px"></i><i class="hole" style="right:16px"></i>
+<div class="oled"><canvas id="oled" width="1024" height="512" aria-hidden="true"></canvas></div>
+<div class="dial"><button id="knob" aria-label="Knob: press to open. Arrow keys turn it."><span></span></button>
+<div><button id="ccw" aria-label="Turn left"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3 6 10l7 7" fill="none"
+ stroke="currentColor" stroke-width="2.5"/></svg></button><button id="cw" aria-label="Turn right"><svg viewBox="0 0 20 20"
+ aria-hidden="true"><path d="m7 3 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.5"/></svg></button></div></div>
+<div class="keys"><button id="confirm">Confirm</button><button id="back">Back</button></div>
+</div>
+<p class="unseen" id="reads" aria-live="polite"></p>
+<p id="note">This is the box's own interface with a sample rig. Turn the knob, or use the arrows, and press it to open.</p>
+<div class="tours" id="tours"><span>Show me how to</span></div>
+<noscript>The working panel needs JavaScript. The guide has pictures of every screen.</noscript>
+</div></div></section>
+
+<section class="part" id="modes"><div class="wrap">
+<h2>Choose where the sound goes</h2>
+<p class="intro">Every device keeps its own channels, even after you unplug it. You decide which outputs play it.</p>
+<div class="modes" id="mode"></div>
+<p id="means" aria-live="polite"></p>
+<div class="rig" id="rig"><svg aria-hidden="true"></svg>
+<ul><li data-in><strong>Mixer</strong><span>USB audio</span></li><li data-in><strong>Synth</strong><span>USB audio and
+MIDI</span></li><li data-in><strong>Keys</strong><span>USB MIDI</span></li></ul>
+<div class="pi" id="pi"><strong>Raspberry Pi</strong><span>routes, levels, scenes</span></div>
+<ul><li data-out="host"><strong>USB host</strong><span>Computer or sampler, 26 in and 26 out</span></li>
+<li data-out="dac"><strong>pHAT DAC</strong><span>Line output to your speakers</span></li>
+<li data-out="rtp"><strong>RTP</strong><span>Stereo stream on the network</span></li>
+<li data-out="link"><strong>Link Audio</strong><span>Stereo on the network, for Ableton Link apps</span></li></ul></div>
+</div></section>
+
+<section class="part places" id="places"><div class="wrap">
+<h2>One knob for everything</h2>
+<p class="intro">You need no computer to use it. Pick a screen to open it on the panel above.</p>
+<ul id="shots"></ul>
+</div></section>
+
+<section class="part" id="measured"><div class="wrap">
+<h2>Measured on a Raspberry Pi 5</h2>
+<p class="intro">With a fan, which a Pi 5 needs to stay below 80 °C while a host streams. The
+<a href="{{repo}}#performance">README</a> says how each figure was taken.</p>
+<dl class="figures"><div><dt>26 × 26</dt><dd>audio channels over USB, at 44.1 kHz and 16 bits by default</dd></div>
+<div><dt>8</dt><dd>USB MIDI cables: one to control the Pi, seven for your gear</dd></div>
+<div><dt>8.6 ms</dt><dd>added by the Pi to a round trip from a laptop, as a median, give or take 2 ms</dd></div>
+<div><dt>62 min</dt><dd>with an Akai Force, a tracker and a mixer, and not one dropout counted</dd></div></dl>
+<p class="hosts">Tested with a Linux laptop and an Akai Force. macOS and Windows have not been tried yet. Any host that
+supports USB Audio Class 2 should work.</p>
+</div></section>
+
+<section class="part build" id="build"><div class="wrap">
+<h2>Build one</h2>
+<div><h3>What you need</h3>
+<ul><li><b>Raspberry Pi 5</b> with its supply and a fan. A Pi 4 also works.</li>
+<li><b>USB-C power and data splitter</b>, because the Pi has one USB-C port for both.</li>
+<li><b>pHAT DAC</b>, to listen without a computer. Optional.</li>
+<li><b>SH1106 display, encoder and two buttons</b>, for the panel shown here. Optional.</li></ul>
+<p>The guide has the <a href="manual/index.html#16-build-your-own-device">full parts list, wiring and assembly</a>.</p></div>
+<div><h3>Install it</h3>
+<div class="code"><pre><code id="commands">git clone {{repo}}.git
+cd rpi5-audioface
+sudo ./install.sh --hat --network
+sudo reboot
+rpi-audiod doctor</code></pre><button id="copy">Copy</button></div>
+<p>Run this on the Pi, with 64-bit Raspberry Pi OS. Leave out <code>--hat</code> if it has no DAC or display, and
+<code>--network</code> if you will not send audio over the network.</p></div>
+</div></section>
+</main>
+<footer><div class="wrap"><p>rpi-audio is free software under the GPL-3.0-or-later licence. Everything on this page works
+offline.</p><ul><li><a href="manual/index.html">User guide</a></li><li><a href="{{repo}}/blob/main/docs/MIDI.md">MIDI
+control</a></li><li><a href="{{repo}}/issues">Issues</a></li></ul></div></footer>
+<script type="text/plain" id="bitmaps">{{bitmaps}}</script>
+<script type="text/plain" id="moments">{{moments}}</script>
+<script>{{script}}</script>
+</body></html>

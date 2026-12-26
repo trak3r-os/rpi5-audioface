@@ -1,0 +1,35 @@
+/* The look of the project's two pages: docs/index.html and docs/manual/index.html (tools/build-manual.py). */
+:root { color-scheme:light dark; --paper:light-dark(#ffffff,#160c10); --ink:light-dark(#1c1115,#f5ecef);
+ --quiet:light-dark(#66535a,#bda8af); --tint:light-dark(#f7edf0,#24151b); --line:light-dark(#e6d5da,#402a32);
+ --link:light-dark(#a50f39,#ff8fab); --berry:light-dark(#b3123f,#8f0f34); --night:#140a0e; --ice:#d5f5ff; }
+:root[data-theme=light] { color-scheme:light; }
+:root[data-theme=dark] { color-scheme:dark; }
+* { box-sizing:border-box; min-width:0; }
+html { scroll-behavior:smooth; scroll-padding-top:76px; -webkit-text-size-adjust:100%; }
+body { margin:0; background:var(--paper); color:var(--ink); overflow-x:clip;
+ font:17px/1.6 "Titillium Web",system-ui,-apple-system,"Segoe UI",sans-serif; }
+h1,h2,h3 { font-weight:600; line-height:1.12; text-wrap:balance; margin:0; }
+a { color:var(--link); text-underline-offset:3px; }
+button { font:inherit; color:inherit; cursor:pointer; }
+:focus-visible { outline:3px solid var(--ice); outline-offset:3px; }
+main :focus-visible, .bar :focus-visible { outline-color:light-dark(#1c1115,#d5f5ff); }
+code { font:.9em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; overflow-wrap:anywhere; }
+pre { overflow-x:auto; margin:0; padding:18px 20px; border-radius:10px; background:var(--night); color:#f7eef1;
+ font-size:15px; line-height:1.6; }
+pre code { overflow-wrap:normal; }
+.wrap { width:min(1240px,100% - 40px); margin-inline:auto; }
+.unseen { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+
+.bar { position:sticky; top:0; z-index:5; background:var(--paper); border-bottom:1px solid var(--line); }
+.bar .wrap { display:flex; align-items:center; gap:4px 26px; min-height:60px; }
+.bar a { color:inherit; text-decoration:none; padding:10px 0; }
+.bar a:hover { text-decoration:underline; }
+.bar .name { font-size:22px; font-weight:600; margin-right:auto; }
+footer { background:var(--berry); color:#fff; padding:44px 0 52px; }
+footer a { color:#fff; }
+footer .wrap { display:flex; flex-wrap:wrap; gap:14px 48px; justify-content:space-between; }
+footer p { margin:0; max-width:62ch; }
+footer ul { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:4px 24px; }
+@media (max-width:600px) { .wrap { width:calc(100% - 32px); } }
+@media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+@media print { .bar,footer { display:none; } }

@@ -1,6 +1,6 @@
 # rpi-audio
 
-[![rpi-audio: a Raspberry Pi 5 routes USB audio and MIDI gear to a pHAT DAC, a 26×26 USB host interface, and stereo RTP or Link Audio network sends](docs/img/rpi-audio-banner.svg)](docs/MANUAL.md)
+[![rpi-audio: all your USB audio gear through one cable. A front panel with a display, a knob and two buttons; the display shows the loaded scene and the levels](docs/img/rpi-audio-banner.png)](docs/MANUAL.md)
 
 [![Release CI](https://img.shields.io/github/actions/workflow/status/trak3r-os/rpi5-audioface/ci.yml?event=release&style=flat-square&logo=github&label=release%20CI)](https://github.com/trak3r-os/rpi5-audioface/actions/workflows/ci.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-60cbb3?style=flat-square)](LICENSE)
@@ -10,7 +10,7 @@
 
 [![Raspberry Pi 5](https://img.shields.io/badge/Raspberry_Pi-5-C51A4A?style=flat-square&logo=raspberrypi&logoColor=white)](docs/MANUAL.md#16-build-your-own-device)
 [![USB Audio Class 2](https://img.shields.io/badge/USB_Audio_Class_2-26_in_%C3%97_26_out-267d9c?style=flat-square)](docs/MANUAL.md#6-record-over-usb)
-[![USB MIDI](https://img.shields.io/badge/USB_MIDI-4_virtual_cables-7660ac?style=flat-square)](docs/MIDI.md)
+[![USB MIDI](https://img.shields.io/badge/USB_MIDI-8_virtual_cables-7660ac?style=flat-square)](docs/MIDI.md)
 [![RTP / PCM](https://img.shields.io/badge/Network-RTP%2FPCM-087d76?style=flat-square)](docs/MANUAL.md#12-network-audio)
 [![Link Audio](https://img.shields.io/badge/Network-Link_Audio-087d76?style=flat-square)](docs/MANUAL.md#ableton-link-audio)
 [![English illustrated manual](https://img.shields.io/badge/Guide-English_%C2%B7_illustrated-2563ad?style=flat-square)](docs/MANUAL.md)
@@ -19,9 +19,9 @@
 
 CI runs only when a GitHub release is published. Pushes, pull requests and draft-release edits do not start it. The Release CI badge tracks release runs.
 
-**A Raspberry Pi 5 (or 4) that works as a USB audio hub.** Plug your USB sound cards, guitar processors, mixers and MIDI gear into the Pi, and plug the Pi into a computer or a standalone sampler. The host sees one class-compliant USB audio interface, **26 in × 26 out at 44.1 kHz, 16-bit by default**, plus **4 USB MIDI ports**. Each device gets its own channels.
+**A Raspberry Pi 5 (or 4) that works as a USB audio hub.** Plug your USB sound cards, guitar processors, mixers and MIDI gear into the Pi, and plug the Pi into a computer or a standalone sampler. The host sees one class-compliant USB audio interface, **26 in × 26 out at 44.1 kHz, 16-bit by default**, plus **8 USB MIDI ports**. Each device gets its own channels.
 
-**New to the box?** Start with the [illustrated English user guide](docs/MANUAL.md), readable directly on GitHub. An [HTML edition](docs/manual/index.html) with the same illustrated steps is included for a browser or GitHub Pages; GitHub's file viewer displays HTML source. The guide covers USB recording, standalone pHAT listening, controls, meters, simultaneous outputs, network audio and scenes.
+**New to the box?** Start with the [illustrated English user guide](docs/MANUAL.md), readable directly on GitHub. **To try the display without a box**, download [docs/index.html](docs/index.html) and open it in a browser: it is one file with the real interface and its knob working on a sample rig. The guide also has an [HTML edition](docs/manual/index.html) with a search box. GitHub's file viewer only shows the source of both. The guide covers USB recording, standalone pHAT listening, controls, meters, simultaneous outputs, network audio and scenes.
 
 **Building your own?** The [build guide and bill of materials](docs/MANUAL.md#16-build-your-own-device) lists quantities, required and optional parts, power/data connections, GPIO wiring, assembly, installation and first checks. It distinguishes the tested hardware from untested substitutes.
 
@@ -35,7 +35,7 @@ Host profiles can save reservations only, an independent full setup including na
 
 Profiles report whether everything they need is there. Levels has an independent software level for pHAT, USB-host send, RTP and Link Audio. System → Diagnostics has session-wide counters and a bounded event history collected while the OLED sleeps, retained across service restarts during the same boot.
 
-![USB audio and MIDI devices connect to a Pi, which presents one 26×26 audio interface and four MIDI cables to the host](docs/img/readme-overview.png)
+![USB audio and MIDI devices connect to a Pi, which presents one 26×26 audio interface and eight MIDI cables to the host](docs/img/readme-overview.png)
 
 It was built for the Akai Force, which can use only one USB audio interface at a time. Nothing in it is tied to the Force: any host that supports USB Audio Class 2 should work. It has been tested with a Linux laptop and an Akai Force. Anything specific to one host lives in `docs/hosts/` and `tools/hosts/`.
 
@@ -146,7 +146,7 @@ The gadget is created once at boot by `rpi-audio-gadget.service`. Do not unbind 
 | `GADGET_CHANNELS` | 26 | Channels in each direction |
 | `GADGET_SRATE` | 44100 | Sample rate. The Akai Force only accepts 44100 |
 | `GADGET_SSIZE` | 2 | Bytes per sample (2 = 16-bit) |
-| `GADGET_MIDI_PORTS` | 4 | USB MIDI ports per direction. 0 turns MIDI off |
+| `GADGET_MIDI_PORTS` | 8 | USB MIDI ports per direction. 0 turns MIDI off |
 | `GADGET_PRODUCT` | `rpi-audio` | Name the host shows |
 
 Never put "UAC2_Gadget" in the product name: MPC ignores cards with that name.
@@ -369,9 +369,9 @@ To remove it: `ssh root@force.local sh /data/mpc-addins/rpi-audio-internal-io/un
 
 ## Development
 
-README diagrams are checked-in PNG images so they display without Mermaid support. Regenerate them with `python3 tools/build-readme-diagrams.py` (Pillow and DejaVu Sans fonts; no Pi or network access needed).
+The README's banner and diagrams are checked-in PNG images. Regenerate them with `python3 tools/build-readme-diagrams.py` (Pillow and DejaVu Sans fonts; no Pi or network access needed).
 
-Rebuild the guide's HTML and example images with `python3 tools/build-manual.py` (development dependencies: Pillow and Markdown, plus DejaVu Sans fonts). It uses the current OLED renderer and needs no Pi or network access. The generated files in `docs/manual/` are included so readers do not need those packages. HTML embeds its images for a single-file offline guide; Markdown uses the checked-in PNGs. To serve this on GitHub Pages, use `docs` as the published directory and open `/manual/`; Pages hosting is not enabled by this repository change.
+Rebuild the web pages and the guide's images with `python3 tools/build-manual.py` (development dependencies: Pillow and Markdown, plus DejaVu Sans fonts). It needs no Pi or network access. It writes the front page `docs/index.html` and the guide `docs/manual/index.html`, each a single file that works offline, from the templates in `tools/manual/` and from `docs/MANUAL.md`. `tools/ui-demo.py` runs the real interface through everything that can be turned and pressed, and the front page's panel follows that record. The generated files are included so readers do not need those packages. To publish the pages on GitHub Pages, choose the branch `main` and the folder `/docs` in the repository's settings; it is not enabled yet.
 
 Deploy to a Pi from another machine (the Pi needs SSH and passwordless sudo):
 

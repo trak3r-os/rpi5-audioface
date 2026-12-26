@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Build the illustrated English guide from docs/MANUAL.md. Needs Pillow and Markdown; no Pi or network access."""
+"""Builds the project's two pages, each a single file that works offline: docs/index.html, the front page with a working
+display, and docs/manual/index.html, the illustrated guide made from docs/MANUAL.md. Their looks are in tools/manual/.
+Needs Pillow and Markdown; no Pi or network access."""
 
 import base64
 import copy
 import html
 import importlib.util
 import math
+import posixpath
 import re
 import sys
 from pathlib import Path
@@ -18,21 +21,31 @@ ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 OUT = DOCS / "manual"
 IMAGES = OUT / "img"
+LOOKS = ROOT / "tools/manual"
+LETTERING = ROOT / "tools/hosts/akai-force-panel/fonts"
+REPO = "https://github.com/trak3r-os/rpi5-audioface"
 sys.path.insert(0, str(ROOT / "bridge/rpi-audio-ui"))
 import render  # noqa: E402
 import sh1106  # noqa: E402
 import ui  # noqa: E402
 
-# The made-up status, hardware and levels of tools/ui-shots.py, so the guide and docs/DISPLAY.md show the same rig.
-_spec = importlib.util.spec_from_file_location("ui_shots", ROOT / "tools/ui-shots.py")
-shots = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(shots)
 
-INK = "#183348"
-MUTED = "#506878"
-TEAL = "#087d76"
-BLUE = "#2563ad"
-PAPER = "#f3f7fa"
+def tool(name):
+    """One of the scripts next to this one, as a module."""
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), ROOT / f"tools/{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+# The made-up status, hardware and levels of tools/ui-shots.py, so the guide and docs/DISPLAY.md show the same rig.
+shots = tool("ui-shots")
+
+INK = "#1c1115"
+MUTED = "#66535a"
+BERRY = "#b3123f"
+BLUE = "#1f5c87"
+PAPER = "#f7edf0"
 FONTS = Path("/usr/share/fonts/truetype/dejavu")
 
 
@@ -47,7 +60,7 @@ def sheet(title, height=570):
     return image, draw
 
 
-def box(draw, bounds, title, detail="", color=TEAL):
+def box(draw, bounds, title, detail="", color=BERRY):
     x0, y0, x1, y1 = bounds
     draw.rounded_rectangle(bounds, 18, fill="white", outline=color, width=3)
     draw.rounded_rectangle((x0, y0, x0 + 9, y1), 4, fill=color)
@@ -67,15 +80,17 @@ def box(draw, bounds, title, detail="", color=TEAL):
         draw.multiline_text((x0 + 24, y0 + 66), "\n".join(lines), font=font(22), fill=MUTED, spacing=6)
 
 
-def arrow(draw, start, end, label="", color=TEAL):
+def arrow(draw, start, end, label="", color=BERRY):
     draw.line((start, end), fill=color, width=5)
     angle = math.atan2(end[1] - start[1], end[0] - start[0])
     points = [end] + [(end[0] - 16 * math.cos(angle + delta), end[1] - 16 * math.sin(angle + delta))
                       for delta in (-0.45, 0.45)]
     draw.polygon(points, fill=color)
     if label:
-        middle = ((start[0] + end[0]) / 2, (start[1] + end[1]) / 2)
-        draw.text((middle[0], middle[1] - 33), label, font=font(20), fill=color, anchor="mm")
+        x, y = (start[0] + end[0]) / 2, (start[1] + end[1]) / 2
+        beside = start[0] == end[0]
+        draw.text((x + 14, y) if beside else (x, y - 33), label, font=font(20), fill=color,
+                  anchor="lm" if beside else "mm")
 
 
 def save(image, name):
@@ -88,7 +103,7 @@ def diagrams():
              (405, "All outputs", "Local + USB + net", "Listen and record together"),
              (655, "DAC only", "pHAT DAC", "Line output to your speakers")]
     for y, mode, target, detail in modes:
-        draw.text((44, y - 65), mode, font=font(26, True), fill=TEAL)
+        draw.text((44, y - 65), mode, font=font(26, True), fill=BERRY)
         box(draw, (44, y, 352, y + 140), "Your USB gear", "Guitar, mixer, keyboard")
         box(draw, (566, y, 866, y + 140), "Raspberry Pi", "rpi-audio")
         box(draw, (1076, y, 1395, y + 140), target, detail.replace(" to ", "\nto "))
@@ -113,14 +128,14 @@ def diagrams():
     save(image, "02-connections.png")
 
     image, draw = sheet("The controls", 470)
-    draw.ellipse((100, 125, 320, 345), fill="white", outline=TEAL, width=8)
-    draw.line((210, 150, 210, 200), fill=TEAL, width=8)
+    draw.ellipse((100, 125, 320, 345), fill="white", outline=BERRY, width=8)
+    draw.line((210, 150, 210, 200), fill=BERRY, width=8)
     draw.text((210, 375), "TURN + PRESS", font=font(26, True), fill=INK, anchor="mm")
     for x, label, detail in ((660, "CONFIRM", "Same as a press"), (1130, "BACK", "Back one screen")):
         draw.ellipse((x - 65, 170, x + 65, 300), fill="white", outline=BLUE, width=6)
         draw.text((x, 330), label, font=font(26, True), fill=INK, anchor="mm")
         draw.text((x, 372), detail, font=font(23), fill=MUTED, anchor="mm")
-    draw.text((380, 214), "PUSH", font=font(25, True), fill=TEAL)
+    draw.text((380, 214), "PUSH", font=font(25, True), fill=BERRY)
     save(image, "03-controls.png")
 
     image, draw = sheet("USB audio: two directions", 470)
@@ -153,16 +168,16 @@ def diagrams():
     for n, (pin, label) in enumerate(signals):
         y = 175 + n * 54
         draw.text((52, y), label, font=font(25), fill=INK)
-        draw.text((555, y), f"pin {pin}", font=font(25, True), fill=TEAL)
+        draw.text((555, y), f"pin {pin}", font=font(25, True), fill=BERRY)
     selected = {pin for pin, _ in signals}
-    draw.rounded_rectangle((880, 110, 1320, 725), 20, fill="white", outline=TEAL, width=3)
+    draw.rounded_rectangle((880, 110, 1320, 725), 20, fill="white", outline=BERRY, width=3)
     draw.text((1100, 139), "Pi 40-pin header", font=font(26, True), fill=INK, anchor="mm")
     for row in range(20):
         y = 192 + row * 26
         for column in range(2):
             pin = row * 2 + column + 1
             x = 1005 + column * 190
-            color = TEAL if pin in selected else "#c6d3dd"
+            color = BERRY if pin in selected else "#d9c6cc"
             draw.ellipse((x - 9, y - 9, x + 9, y + 9), fill=color)
             draw.text((x - 26, y), str(pin), font=font(19), fill=INK, anchor="rm")
     draw.text((44, 755), "SH1106 128x64, I2C 0x3C. pHAT I2S uses GPIO 18, 19 and 21 separately.",
@@ -173,7 +188,7 @@ def diagrams():
 def build_diagrams():
     """Module checklists, with a readable single-column version for narrow screens."""
     groups = [
-        ("1. Core computer", "1 x Raspberry Pi 4 Model B\n1 x microSD card\n1 x 5.1 V / 3 A Pi supply"),
+        ("1. Core computer", "1 x Raspberry Pi 5 + fan\n1 x microSD card\n1 x 27 W Pi 5 USB-C supply"),
         ("2. USB host connection", "1 x power/data splitter\n2 x USB data cables\nHost computer or sampler"),
         ("3. Local audio", "1 x pHAT DAC + fitted header\n1 x stereo line cable\nAmplifier or powered speakers"),
         ("4. Front panel", "1 x SH1106 I2C OLED\n1 x encoder with PUSH; 2 x buttons\n"
@@ -208,7 +223,7 @@ def build_diagrams():
         for index, (heading, detail) in enumerate(cards):
             x = 42 + (index % 2) * 700
             y = 105 + (index // 2) * 225
-            box(draw, (x, y, x + 655, y + 190), heading, detail, TEAL if index % 2 == 0 else BLUE)
+            box(draw, (x, y, x + 655, y + 190), heading, detail, BERRY if index % 2 == 0 else BLUE)
         draw.text((42, 795), note, font=font(22), fill=MUTED)
         save(image, name)
         mobile = Image.new("RGB", (720, 1510), PAPER)
@@ -217,7 +232,7 @@ def build_diagrams():
                          font=font(31, True), fill=INK)
         for index, (heading, detail) in enumerate(cards):
             y = 90 + index * 225
-            box(mobile_draw, (28, y, 692, y + 195), heading, detail, TEAL if index % 2 == 0 else BLUE)
+            box(mobile_draw, (28, y, 692, y + 195), heading, detail, BERRY if index % 2 == 0 else BLUE)
         mobile_draw.text((28, 1455), "See the guide for wiring and checks.", font=font(24), fill=MUTED)
         (IMAGES / "mobile").mkdir(exist_ok=True)
         mobile.save(IMAGES / "mobile" / name, optimize=True)
@@ -339,53 +354,31 @@ def screenshots():
          ("Cancel is highlighted", screen(fine, "Power", "Shut down")))
 
 
-CSS = """
-:root { color-scheme:light; --ink:#183348; --teal:#087d76; --line:#d9e3e9; }
-* { box-sizing:border-box; }
-html { scroll-behavior:smooth; scroll-padding-top:24px; }
-body { margin:0; color:var(--ink); background:#f3f7fa;
- font:17px/1.7 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
-a { color:#086b9d; text-underline-offset:3px; }
-a:hover { color:var(--teal); }
-.brand { padding:18px 5%; background:var(--ink); color:white; font-weight:700; letter-spacing:.05em; }
-.layout { max-width:1440px; margin:auto; display:grid; grid-template-columns:260px minmax(0,1fr); gap:38px;
- padding:36px 28px 80px; }
-nav { position:sticky; top:24px; align-self:start; max-height:90vh; overflow:auto;
- font-size:14px; line-height:1.5; padding:8px 12px; }
-nav strong { display:block; color:var(--teal); margin-bottom:16px; }
-nav a { display:block; padding:5px 0; color:var(--ink); text-decoration:none; }
-.mobile-contents { display:none; }
-main { min-width:0; background:white; padding:38px 44px; border:1px solid var(--line); border-radius:16px; }
-h1 { font-size:2.7rem; line-height:1.15; letter-spacing:-.04em; margin:0 0 22px; }
-h2 { margin:64px 0 18px; padding-top:28px; border-top:1px solid var(--line); font-size:1.65rem; line-height:1.3; }
-h3 { margin-top:28px; font-size:1.18rem; }
-p,li { max-width:80ch; }
-li { margin:7px 0; padding-left:4px; }
-img { display:block; width:100%; height:auto; margin:26px 0; border:1px solid var(--line); border-radius:9px; }
-blockquote { margin:24px 0; padding:10px 20px; background:#edf7f5; border-left:4px solid var(--teal); }
-blockquote p { margin:8px 0; }
-table { border-collapse:collapse; width:100%; margin:24px 0; font-size:.92rem; }
-th,td { text-align:left; vertical-align:top; padding:12px 15px; border-bottom:1px solid var(--line); }
-th { background:#edf3f7; }
-tr:nth-child(even) td { background:#fafcfd; }
-code { font: .88em ui-monospace,SFMono-Regular,Consolas,monospace; background:#edf3f7; padding:2px 5px; }
-pre { overflow:auto; padding:20px; background:#132c3c; color:#edf8ff; border-radius:8px; font-size:.88rem; }
-pre code { padding:0; background:none; color:inherit; }
-footer { padding:24px 5%; font-size:14px; color:#506878; }
-@media(max-width:960px) { .layout { grid-template-columns:1fr; padding:16px; } nav { display:none; }
- .mobile-contents { display:block; padding:12px 0 22px; font-size:.9rem; }
- .mobile-contents summary { cursor:pointer; color:var(--teal); font-weight:600; }
- .mobile-contents a { display:block; padding:5px 0; } main { padding:24px 20px; }
- h1 { font-size:2.1rem; } table { display:block; overflow:auto; } }
-@media print { body,main { background:white; } nav,.brand,footer { display:none; }
- .layout { display:block; padding:0; } main { padding:0; border:0; } h2 { break-before:page; }
- img,table { break-inside:avoid; } }
-"""
+def page(name, **parts):
+    """A page of tools/manual/ with its styles, its script and its parts in place."""
+    faces = "".join(
+        f'@font-face {{ font-family:"Titillium Web"; font-weight:{weight}; font-display:swap; '
+        f'src:url(data:font/ttf;base64,{base64.b64encode((LETTERING / file).read_bytes()).decode()}); }}\n'
+        for weight, file in ((400, "TitilliumWeb-Regular.ttf"), (600, "TitilliumWeb-SemiBold.ttf")))
+    parts = {"style": faces + (LOOKS / "style.css").read_text() + (LOOKS / f"{name}.css").read_text(),
+             "script": (LOOKS / f"{name}.js").read_text(), "repo": REPO, **parts}
+    # Only the template's own marks are filled in, once: a part may hold anything.
+    return re.sub(r"\{\{(\w+)\}\}", lambda mark: parts[mark[1]], (LOOKS / f"{name}.html").read_text())
 
 
-def build_html():
+def build_front():
+    demo = tool("ui-demo")
+    bitmaps, moments = demo.packed(*demo.build())
+    (DOCS / "index.html").write_text(page("front", bitmaps=bitmaps, moments=moments))
+
+
+def build_guide():
     source = (DOCS / "MANUAL.md").read_text()
     body = markdown.markdown(source, extensions=["tables", "fenced_code", "toc", "sane_lists"])
+    # The page has its own title and list of chapters, and its reader needs no link to it.
+    body = body[body.index("<p>Edition:"):]
+    body = re.sub(r'<p><a href="manual/index.html">.*?</p>', "", body, flags=re.S)
+    body = re.sub(r'<h2 id="contents">.*?(?=<h2)', "", body, flags=re.S)
     body = body.replace('src="manual/img/', 'src="img/')
     for image in sorted((IMAGES / "mobile").glob("*.png")):
         pattern = rf'<img\b[^>]*src="img/{re.escape(image.name)}"[^>]*>'
@@ -394,11 +387,11 @@ def build_html():
         body = re.sub(pattern, replacement, body)
 
     def link(match):
+        """The other documents are read on GitHub: this file may be on its own."""
         target = match[1]
         if re.match(r"(?:https?:|mailto:|#)", target):
             return match[0]
-        target = target.removeprefix("manual/") if target.startswith("manual/") else "../" + target
-        return f'href="{html.escape(target, quote=True)}"'
+        return f'href="{REPO}/blob/main/{html.escape(posixpath.normpath("docs/" + target), quote=True)}"'
 
     body = re.sub(r'href="([^"]+)"', link, body)
 
@@ -408,19 +401,9 @@ def build_html():
         return f'{attribute}="data:image/png;base64,{data}"'
 
     body = re.sub(r'(src|srcset)="(img/[^"]+)"', inline_image, body)
-    headings = re.findall(r'<h2 id="([^"]+)">(.*?)</h2>', body)
-    navigation = "\n".join(f'<a href="#{anchor}">{title}</a>' for anchor, title in headings if title != "Contents")
-    document = f'''<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="An illustrated, plain-language guide to the rpi-audio OLED and audio hub.">
-<title>rpi-audio user guide</title><style>{CSS}</style></head><body>
-<header class="brand">rpi-audio · USER GUIDE</header>
-<div class="layout"><nav aria-label="Guide chapters"><strong>In this guide</strong>{navigation}</nav>
-<main><details class="mobile-contents"><summary>Contents — choose a chapter</summary>{navigation}</details>
-{body}</main></div>
-<footer>Generated from docs/MANUAL.md and the current OLED renderer. No network access is required to read this guide.
-</footer></body></html>'''
-    (OUT / "index.html").write_text(document)
+    chapters = "\n".join(f'<a href="#{anchor}">{title}</a>'
+                         for anchor, title in re.findall(r'<h2 id="([^"]+)">(.*?)</h2>', body))
+    (OUT / "index.html").write_text(page("guide", body=body, chapters=chapters))
 
 
 def main():
@@ -428,8 +411,9 @@ def main():
     diagrams()
     build_diagrams()
     screenshots()
-    build_html()
-    print(f"Built {OUT.relative_to(ROOT) / 'index.html'} and {len(list(IMAGES.glob('*.png')))} figures")
+    build_guide()
+    build_front()
+    print(f"Built docs/index.html, docs/manual/index.html and {len(list(IMAGES.glob('*.png')))} figures")
 
 
 if __name__ == "__main__":

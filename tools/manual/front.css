@@ -1,0 +1,119 @@
+.hero { background:var(--berry); color:#fff; padding:clamp(28px,5vw,64px) 0 clamp(32px,5vw,60px); }
+.hero .wrap { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:32px clamp(28px,5vw,72px);
+ align-items:center; }
+.hero h1 { font-size:clamp(36px,4.6vw,58px); line-height:1.04; }
+.hero .lead { font-size:clamp(18px,1.6vw,21px); max-width:34em; margin:20px 0 26px; }
+.go { display:flex; flex-wrap:wrap; gap:12px; margin:0; }
+.go a { display:inline-flex; align-items:center; min-height:48px; padding:0 22px; border-radius:8px; font-weight:600;
+ text-decoration:none; background:#fff; color:#8d0c30; }
+.go a + a { background:none; color:#fff; box-shadow:inset 0 0 0 2px #fff; }
+.go a:hover { text-decoration:underline; }
+
+/* The front panel: a board with the OLED, the encoder and its two buttons. */
+.board { position:relative; display:grid; grid-template:"oled knob" auto "keys knob" auto / minmax(0,1fr) 168px;
+ gap:20px 28px; padding:46px 30px 26px; border-radius:16px; background:#171316; box-shadow:0 24px 50px -18px #0009; }
+.board::before { content:""; position:absolute; top:15px; left:50%; width:206px; height:12px; translate:-50% 0;
+ background:radial-gradient(circle at 6px 6px,#171316 2.2px,#dcb75f 2.6px 5.4px,#0000 5.8px) 0 0/24px 12px; }
+.board i.hole { position:absolute; top:13px; width:16px; height:16px; border-radius:50%; background:var(--berry);
+ box-shadow:0 0 0 4px #dcb75f; }
+.oled { grid-area:oled; align-self:center; padding:10px 10px 14px; border-radius:6px; background:#02090d;
+ box-shadow:0 0 0 1px #3a3337; }
+.oled canvas { display:block; width:100%; height:auto; cursor:pointer; }
+.dial { grid-area:knob; display:grid; justify-items:center; align-content:center; gap:16px; }
+#knob { width:148px; aspect-ratio:1; padding:0; border:0; border-radius:50%; touch-action:none; cursor:grab;
+ background:repeating-conic-gradient(#b7b2b4 0 4deg,#7f787b 4deg 8deg); box-shadow:0 10px 18px #000a; }
+#knob:active { cursor:grabbing; scale:.97; }
+#knob span { display:block; position:relative; width:122px; height:122px; margin:auto; border-radius:50%;
+ background:linear-gradient(145deg,#f1eef0,#b9b2b5); }
+#knob span::after { content:""; position:absolute; left:50%; top:9px; width:7px; height:28px; border-radius:4px;
+ translate:-50% 0; background:#b3123f; }
+.dial div { display:flex; gap:12px; }
+.board button:not(#knob) { min-height:44px; border:0; border-radius:8px; background:#352d31; color:#fff; }
+.board button:not(#knob):hover { background:#4a3f44; }
+.dial div button { width:56px; }
+.dial svg { display:block; width:20px; height:20px; margin:auto; }
+.keys { grid-area:keys; display:flex; gap:12px; }
+.keys button { padding:0 22px; }
+#note { min-height:3.2em; margin:18px 0 10px; font-size:18px; line-height:1.45; }
+.tours { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.tours span { width:100%; font-weight:600; }
+.tours button { min-height:44px; padding:0 16px; border:0; border-radius:8px; background:#fff2; color:#fff; }
+.tours button:hover { background:#fff4; }
+.tours button[aria-pressed=true] { background:#fff; color:#8d0c30; }
+
+section.part { padding:clamp(48px,7vw,92px) 0; }
+.part h2 { font-size:clamp(30px,3.4vw,42px); }
+.part .intro { max-width:62ch; margin:14px 0 30px; font-size:19px; }
+
+/* Where the sound goes. */
+.modes { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:12px; }
+.modes button { min-height:48px; padding:0 22px; border:2px solid var(--ink); border-radius:8px; background:none;
+ font-weight:600; }
+.modes button[aria-pressed=true] { background:var(--ink); color:var(--paper); }
+#means { min-height:3.2em; max-width:62ch; margin:0 0 18px; }
+.rig { position:relative; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.2fr);
+ gap:0 clamp(60px,12vw,170px); align-items:center; }
+.rig svg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.rig path { fill:none; stroke:light-dark(#b3123f,#ff6d92); stroke-width:4; stroke-linecap:round; }
+.rig path.flow { stroke:light-dark(#fff,#160c10); stroke-width:2; stroke-dasharray:3 15; animation:flow 1s linear infinite; }
+.rig path.off { stroke:var(--line); }
+.rig path.flow.off { display:none; }
+@keyframes flow { to { stroke-dashoffset:-18; } }
+.rig ul { list-style:none; margin:0; padding:0; display:grid; gap:14px; }
+.rig li { padding:14px 18px; border-radius:10px; background:var(--tint); line-height:1.35; transition:opacity .2s; }
+.rig li.off { opacity:.45; }
+.rig strong { display:block; font-weight:600; font-size:19px; }
+.rig span { color:var(--quiet); font-size:16px; }
+.pi { padding:30px 24px; border-radius:14px; background:var(--berry); color:#fff; line-height:1.35; text-align:center; }
+.pi strong { font-size:24px; }
+.pi span { color:#fff; }
+
+/* What each place of the display is for. */
+.places { background:var(--night); color:#f7eef1; }
+.places ul { list-style:none; margin:0; padding:0; display:grid; gap:38px 32px;
+ grid-template-columns:repeat(3,minmax(0,1fr)); }
+.places button { display:block; width:100%; padding:0; border:0; background:none; text-align:start; }
+.places canvas { display:block; width:100%; height:auto; border-radius:6px; border:8px solid #02090d;
+ background:#02090d; box-shadow:0 0 0 1px #4a3a40; }
+.places button:hover canvas { box-shadow:0 0 0 2px var(--ice); }
+.places strong { display:block; margin:14px 0 2px; font-size:22px; font-weight:600; }
+.places span { color:#d8c6cc; }
+
+/* Measured, and built. */
+.figures { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:34px 32px; margin:0; }
+.figures dt { font-size:clamp(34px,4vw,50px); font-weight:600; line-height:1.05; color:var(--link); }
+.figures dd { margin:8px 0 0; max-width:26ch; }
+.hosts { margin:38px 0 0; padding-top:20px; border-top:1px solid var(--line); max-width:80ch; }
+.build { background:var(--tint); }
+.build .wrap { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:36px clamp(32px,6vw,84px); }
+.build h2 { grid-column:1/-1; }
+.build h3 { font-size:22px; margin-bottom:12px; }
+.build ul { margin:0; padding:0; list-style:none; }
+.build li { padding:11px 0; border-top:1px solid var(--line); }
+.build li b { font-weight:600; }
+.build p { margin:14px 0; }
+.code { position:relative; }
+.code pre { padding-top:56px; }
+.code button { position:absolute; top:10px; right:10px; min-height:40px; padding:0 14px; border:0; border-radius:7px;
+ background:#fff2; color:#fff; }
+
+@media (max-width:900px) {
+ .hero .wrap, .build .wrap { grid-template-columns:minmax(0,1fr); }
+ .places ul, .figures { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .bar .wide { display:none; }
+}
+@media (max-width:600px) {
+ .board { grid-template:"oled oled" auto "knob keys" auto / minmax(0,1fr) auto; padding:42px 14px 18px; gap:18px; }
+ .keys { flex-direction:column; justify-content:center; }
+ .dial { grid-auto-flow:column; justify-content:start; align-items:center; }
+ .dial div { flex-direction:column-reverse; }
+ .dial div button { width:48px; }
+ #knob { width:118px; } #knob span { width:96px; height:96px; }
+ .rig { grid-template-columns:minmax(0,1fr); gap:64px; }
+ .rig ul { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+ .rig ul:last-of-type { grid-template-columns:repeat(4,minmax(0,1fr)); }
+ .rig li { padding:10px 6px; text-align:center; }
+ .rig strong { font-size:15px; } .rig li span { display:none; }
+ .places ul { gap:26px 16px; } .places span { font-size:16px; line-height:1.4; display:block; }
+}
+@media (prefers-reduced-motion:reduce) { .rig path.flow { animation:none; } }
