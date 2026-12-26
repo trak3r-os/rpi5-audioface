@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Read-only hardware snapshots for the panel, collected away from its input loop."""
 
-import re
+import fcntl
 import json
+import re
+import socket
+import struct
 import subprocess
 import sys as python_sys
 from pathlib import Path
@@ -48,6 +51,15 @@ def wifi(proc, sys, run):
             except (ValueError, IndexError):
                 pass
     return out
+
+
+def address(interface):
+    """A network interface's IPv4 address, or "" when it has none."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:   # SIOCGIFADDR
+            return socket.inet_ntoa(fcntl.ioctl(s, 0x8915, struct.pack("256s", interface.encode()))[20:24])
+        except OSError:
+            return ""
 
 
 def sound_devices(proc, sys=Path("/sys")):
@@ -148,7 +160,8 @@ def collect(proc=Path("/proc"), sys=Path("/sys"), run=subprocess.run,
         assignments = {k: saved.get(k, {}) for k in ("in", "out", "in_channels", "out_channels", "midi", "names")}
     except (ValueError, AttributeError):
         assignments = {}
-    return {"wifi": wifi(proc, sys, run), "usb_state": next((s for s in states if s), "unknown"),
+    return {"wifi": wifi(proc, sys, run), "wired": {"ip": address("eth0")},
+            "usb_state": next((s for s in states if s), "unknown"),
             "devices": sound_devices(proc, sys), "assignments": assignments,
             "machine": machine(proc, sys), "pcm": pcm_status(proc)}
 

@@ -68,10 +68,8 @@ def test_fresh_install_lays_out_files(root):
         assert (root / f"etc/systemd/system/{u}.service").is_file()
     ui = lib / "ui"
     assert os.access(ui / "rpi-audio-ui", os.X_OK)
-    for name in ("font5x7.py", "health.py", "inputs.py", "meters.py", "notices.py", "render.py", "sh1106.py",
-                 "telemetry.py",
-                 "ui.py", "uiservice.py", "meter.c"):
-        assert (ui / name).is_file(), name
+    for source in (*(REPO / "bridge/rpi-audio-ui").glob("*.py"), REPO / "bridge/rpi-audio-ui/meter.c"):
+        assert (ui / source.name).is_file(), source.name
     assert "(test root) skipped: systemctl enable rpi-audio-ui" not in r.stdout   # only with --hat
     assert (lib / "VERSION").read_text().startswith((REPO / "VERSION").read_text().strip())
     assert (root / "etc/modules-load.d/rpi-audio.conf").read_text() == "snd-seq\nsnd-seq-midi\n"

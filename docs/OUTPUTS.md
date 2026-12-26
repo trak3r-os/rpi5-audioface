@@ -56,16 +56,15 @@ El archivo activo está en `/run/rpi-audio/network-rtp.sdp` y se descarga desde 
 ## Menús
 
 ```text
-Overview → menú
-  Send audio       origen → marcar destinos; More output pairs... para pares concretos
-  Outputs          DAC / USB host / Network RTP / Link Audio → Enabled / Level / Details
-                   Audio mode → Hub / USB host clock / Standalone DAC
-                   Host → perfiles de reservas USB / guardar reservas actuales
-  Levels & mute    dispositivo físico → mute / nivel disponible
-  MIDI             emisor → receptores
-  Scenes           slot → Load / Save here... → confirmar
-  Connections      USB, wifi y dispositivos físicos con capacidades y mapas
-  Settings         pantalla y encoder
+Pantalla de reposo → Home
+  Audio            origen → (par) → destino, con el cable dibujado → (canales del destino)
+  Levels           mezclador de entradas y salidas → nivel y mute de una
+  Scenes           ocho pads → Load / Save (guardar encima pregunta)
+  MIDI             emisor → receptor
+  Check            problemas y su arreglo; Signals (medidores); Devices
+  System           Network (wifi, Network RTP, Link Audio) / USB host (canales, setups, latencia)
+                   Audio mode / Display / Diagnostics
+  Power            Shut down / Restart
 ```
 
 PUSH y CONFIRM tienen la misma acción. BACK vuelve o cancela. La pantalla no espera consultas de red ni comandos de audio. Los medidores siguen siendo taps pasivos de JACK.

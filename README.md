@@ -25,11 +25,15 @@ CI runs only when a GitHub release is published. Pushes, pull requests and draft
 
 **Building your own?** The [build guide and bill of materials](docs/MANUAL.md#16-build-your-own-device) lists quantities, required and optional parts, power/data connections, GPIO wiring, assembly, installation and first checks. It distinguishes the tested hardware from untested substitutes.
 
-The OLED now opens on Overview and includes connection notices, live peak meters and channel/MIDI mappings. **Hub mode combines pHAT, USB host and network outputs** with a continuous local clock. Install network adapters with `sudo ./install.sh --network`, then select Outputs → Audio mode → Hub. RTP/PCM offers an SDP download at `http://PI-IP:8080/network-rtp.sdp`; Link Audio uses Ableton’s official SDK. Both network outputs start disabled. See [implementation and test limits](docs/OUTPUTS.md) and [project research](docs/NETWORK_RESEARCH.md). Network input and full AES67 are not implemented.
+The optional OLED and knob show where each source goes, live levels, scenes and what to do when there is no sound.
 
-Host profiles can save reservations only, an independent full setup including names, or a link to one of the eight scenes. Use Outputs → Host → Save current as..., or `rpi-audiod host save NAME full`. User profiles survive deployments in hosts.json and local audio-group users can save them without sudo. See the [host-profile steps](docs/MANUAL.md#save-and-choose-a-host-profile).
+[![The main screens of the display](docs/manual/img/display-tour.png)](docs/DISPLAY.md)
 
-Profiles now report Ready/Partial/Error with missing-resource details. Outputs offers independent software levels for pHAT, USB-host send, RTP and Link Audio. Status includes session-wide counters and a bounded event history collected while the OLED sleeps, retained across service restarts during the same boot.
+**Hub mode combines pHAT, USB host and network outputs** with a continuous local clock. Install network adapters with `sudo ./install.sh --network`, then select System → Audio mode → All outputs on the display. RTP/PCM offers an SDP download at `http://PI-IP:8080/network-rtp.sdp`; Link Audio uses Ableton’s official SDK. Both network outputs start disabled. See [implementation and test limits](docs/OUTPUTS.md) and [project research](docs/NETWORK_RESEARCH.md). Network input and full AES67 are not implemented.
+
+Host profiles can save reservations only, an independent full setup including names, or a link to one of the eight scenes. Use System → USB host → Setups → Save as new, or `rpi-audiod host save NAME full`. User profiles survive deployments in hosts.json and local audio-group users can save them without sudo. See the [host-profile steps](docs/MANUAL.md#save-and-choose-a-host-profile).
+
+Profiles report whether everything they need is there. Levels has an independent software level for pHAT, USB-host send, RTP and Link Audio. System → Diagnostics has session-wide counters and a bounded event history collected while the OLED sleeps, retained across service restarts during the same boot.
 
 ![USB audio and MIDI devices connect to a Pi, which presents one 26×26 audio interface and four MIDI cables to the host](docs/img/readme-overview.png)
 

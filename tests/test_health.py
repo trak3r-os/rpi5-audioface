@@ -6,6 +6,7 @@ import health  # noqa: E402
 import meters  # noqa: E402
 import ui  # noqa: E402
 import telemetry  # noqa: E402
+import views  # noqa: E402
 
 
 STATUS = {'jack_ready': True, 'engine_mode': 'hub', 'hub': {'channels': 2},
@@ -16,41 +17,24 @@ STATUS = {'jack_ready': True, 'engine_mode': 'hub', 'hub': {'channels': 2},
                        'out': {'running': True, 'channels': 2, 'rate': 48000}}]}
 
 
-def test_endpoint_meters_have_distinct_keys_and_true_peak_bars():
+def test_endpoint_meters_have_distinct_keys_and_true_peaks():
     assert meters.ports({**STATUS, '_meter_detail': True}) == (
         'p0=guitar_in:capture_1', 'p0=guitar_in:capture_2', 'p1=system:playback_1', 'p1=system:playback_2')
     interface = ui.UI()
     interface.levels = meters.packet('{"in":null,"out":null,"p0":0.5,"p1":0.25,"_rate":48000,"_xruns":2}')
-    screen = ui.IOStatus('in')
-    rows = screen.rows(interface, STATUS, 0)
-    assert rows[2].meter[2] == '-6'
-    screen.handle('push', interface, STATUS, 0)
-    assert isinstance(interface.screen, ui.EndpointStatus)
-    assert interface.screen.rows(interface, STATUS, 0)[1].meter[2] == '-6'
+    interface.stack = [ui.Signals()]
+    assert views.plain(interface.render(STATUS))[1:] == ['>From Guitar [-6]', ' To DAC [-12]']
 
 
 def test_pcm_buffer_detail_and_unavailable_values_are_distinct():
     interface = ui.UI()
     interface.hardware = {'pcm': {'GP150/in': {'rate': 48000, 'period_size': 256, 'buffer_size': 512,
                                                'avail': 256, 'delay': 0, 'state': 'RUNNING'}}}
-    rows = ui.EndpointStatus('guitar/in').details(interface, STATUS)
-    assert 'Buffer: 512 f' in rows and 'Buffer: 10.7 ms' in rows and 'Fill [####...] 50%' in rows
+    rows = dict(ui.SignalInfo('guitar/in').details(interface, STATUS))
+    assert (rows['Buffer'], rows['Buffer time'], rows['Buffer filled']) == ('512 frames', '10.7 ms', '50%')
     interface.hardware = {}
-    assert 'Fill: --' in ui.EndpointStatus('guitar/in').details(interface, STATUS)
-    assert health.bar(None).endswith('--')
-
-
-def test_status_screensaver_rotates_measured_pages_and_moves_every_pixel_region():
-    positions, contents = set(), set()
-    for tick in range(40):
-        rows = ui.saver_rows('status', tick * 3, status={**STATUS, 'session': {'counters': {'xruns': 2}}},
-                             hardware={'machine': {'cpu_pct': 25, 'memory_pct': 50, 'temperature': 42}},
-                             levels={'_rate': 48000, '_period': 256, '_dsp_load': 3, '_xruns': 2})
-        assert len(rows) == 8 and all(len(r.text) == 21 and not r.footer and not r.inverse for r in rows)
-        lit = [(n, r.text) for n, r in enumerate(rows) if r.text.strip()]
-        positions.add((lit[0][0], len(lit[0][1]) - len(lit[0][1].lstrip())))
-        contents.update(r.text.strip() for r in rows)
-    assert len(positions) >= 4 and 'Rate: 48 kHz' in contents and 'Session XRuns: 2' in contents
+    rows = dict(ui.SignalInfo('guitar/in').details(interface, STATUS))
+    assert rows['Buffer'] == rows['Peak'] == '--' and 'Buffer filled' not in rows
 
 
 def test_machine_and_pcm_read_actual_proc_values_and_tolerate_missing_data(tmp_path):
@@ -82,5 +66,24 @@ def test_original_host_mode_reports_the_usb_endpoint_as_well():
 
 def test_machine_buffer_prefers_measured_alsa_size():
     status = {**STATUS, 'hub': {'card': 'DAC'}}
-    rows = health.machine_lines(status, {'pcm': {'DAC/out': {'buffer_size': 1024, 'period_size': 256}}}, {})
-    assert 'Engine buf: 1024 f' in rows and 'Buffer: 21.3 ms' in rows
+    rows = dict(health.machine_rows(status, {'pcm': {'DAC/out': {'buffer_size': 1024, 'period_size': 256}}}, {}))
+    assert rows['Buffer'] == '1024 frames' and rows['Buffer time'] == '21.3 ms'
+
+
+def test_an_absent_device_keeps_the_name_it_had():
+    away, saved = 'usb-1111:2222-x', {'assignments': {'names': {'usb-1111:2222-x': {'name': 'Synth'}}}}
+    assert health.known_name(STATUS, {}, 'guitar') == 'Guitar'
+    assert health.known_name(STATUS, saved, away) == 'Synth'
+    assert health.known_name(STATUS, {}, away) == 'USB 2222'       # never the whole identity
+    mapped = {'host_map': {'inputs': [{'ends': [{'identity': away, 'name': 'Tracker'}]}]}}
+    assert health.known_name(mapped, {}, away) == 'Tracker'
+    assert health.reason(STATUS, saved, away + ' is not here') == 'Synth unplugged'
+    assert health.reason(STATUS, {}, 'usb-host is not here') == 'Host audio off'
+    assert health.reason(STATUS, {}, 'muted') == 'Muted'
+    assert health.plain_names(STATUS, saved, f'Missing: {away}, usb-3333:4444-y.') == 'Missing: Synth, USB 4444.'
+
+
+def test_the_reason_of_a_midi_route_names_its_device():
+    status = {'midi_ports': [{'identity': 'usb-keys', 'port': 0, 'name': 'Keys'}]}
+    assert health.reason(status, {}, 'usb-keys/0 is not here') == 'Keys unplugged'
+    assert health.reason({}, {}, 'usb-1111:2222-x/1 is not here') == 'USB 2222 unplugged'

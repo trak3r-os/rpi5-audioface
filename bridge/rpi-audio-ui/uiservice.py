@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The display service's logic: what to do on each pass of its loop. App takes edges from a reader, feeds the
-panel and the interface, runs the commands they ask for, and draws the rows on the display when they change,
+panel and the interface, runs the commands they ask for, and draws the frame on the display when it changes,
 blanking it after a while without input (an OLED burns in). The reader, the display, the status and the commands
 are passed in, so tests/test_uiservice.py runs it all with fakes; bridge/rpi-audio-ui/rpi-audio-ui is the thin
 program that passes in the real ones. The audio never depends on this: a display that is missing or fails is
@@ -8,7 +8,9 @@ retried every RETRY_S and nothing else happens."""
 
 import json
 import os
+import re
 import time
+from concurrent.futures import Future
 from dataclasses import dataclass, field
 
 import inputs
@@ -21,8 +23,10 @@ import meters
 STATUS_S = 0.5       # how often the service's status is read
 STALE_S = 10.0       # a status file older than this is not rpi-audiod's any more (it writes one every 2 s)
 RETRY_S = 5.0        # between tries to reach the display
-NO_SERVICE = "no rpi-audiod status"
-WORKING = "working..."   # on the last row while a command runs
+SAID_S = 2.0         # how long the display says that something was done
+REST_S = 300.0       # without input for this long, or dark, the display is back on the live screen
+LEVEL_S = 0.5        # between two commands that set a level: turning the encoder asks for many
+LEVEL = re.compile(r"(output \S+ level|volume \S+ (?:in|out)) \d+")
 
 
 @dataclass
@@ -92,10 +96,28 @@ def read_status(path):
     return data if isinstance(data, dict) else None
 
 
+@dataclass
+class Sent:
+    """A command that is running, and what the display says when it is done."""
+    command: str
+    future: object
+    message: str
+    kind: str
+    revision: int
+    at: float
+
+
+def finished(run, command):
+    """The Future of a command run on the spot."""
+    future = Future()
+    future.set_result(run(command))
+    return future
+
+
 class App:
     def __init__(self, reader, make_display, load_status, run_command, settings=None, log=print,
                  save_prefs=None, clock=time.localtime, submit_command=None, load_hardware=None,
-                 load_levels=None, start_overview=False):
+                 load_levels=None):
         """reader: read(timeout) -> [(line, level, monotonic_s)] (pairs also accepted for simple readers);
         make_display(): a sh1106.Display or raises
         OSError; load_status(): dict or None; run_command(text): "" when it worked, else the error text;
@@ -105,15 +127,17 @@ class App:
         self.cfg = settings or Settings()
         self.save_prefs, self.clock = save_prefs, clock
         self.reader, self.make_display = reader, make_display
-        self.load_status, self.run_command, self.log = load_status, run_command, log
+        self.load_status, self.log = load_status, log
         self.panel = inputs.Panel(invert=self.cfg.invert_encoder)
-        self.ui = ui.UI(self.prefs(), overview=start_overview)
+        self.ui = ui.UI(self.prefs())
         self.canvas = sh1106.Canvas()
-        self.status, self.last_rows = {}, None
+        self.status, self.last_frame = {}, None
         self.display, self.retry_at, self.said_down = None, 0.0, False
         self.blank, self.last_input, self.next_status = False, 0.0, 0.0
         self.saving = False   # the screensaver is up
-        self.submit_command, self.pending, self.revision = submit_command, [], 0
+        self.submit = submit_command or (lambda command: finished(run_command, command))
+        self.pending, self.revision = [], 0
+        self.levels, self.level_at = {}, float("-inf")   # the newest level asked for, not sent yet
         self.load_hardware = load_hardware
         self.load_levels, self.notifier = load_levels, notices.Notifier()
         self.ballistics = meters.Ballistics()
@@ -126,6 +150,7 @@ class App:
     def step(self, now, timeout=0.05):
         edges = self.reader.read(timeout)
         self.poll_commands(now)
+        self.send_levels(now)
         for name, level, *stamp in edges:
             for event in self.panel.edge(name, level, stamp[0] if stamp else now):
                 self.press(event, now)
@@ -136,18 +161,15 @@ class App:
             self.ui.hardware = self.load_hardware(now)
         self.ui.notification = self.notifier.read(self.status, self.ui.hardware, now)
         if self.notifier.changed:
-            if not self.pending:
-                self.ui.message = ""
             if self.blank or self.saving:
                 self.wake(self.blank)
             self.last_input = now
         if self.load_levels:
-            monitoring = isinstance(self.ui.screen, (ui.IOStatus, ui.EndpointStatus, ui.MachineInfo))
-            status_saver = self.saving and self.cfg.saver_style == 'status'
-            visible = (isinstance(self.ui.screen, ui.Overview) or monitoring or status_saver) and not self.blank
-            visible = visible and (not self.saving or status_saver)
-            meter_status = {**self.status, '_meter_detail': True} if isinstance(
-                self.ui.screen, (ui.IOStatus, ui.EndpointStatus)) and not self.saving else self.status
+            wanted = self.ui.screen.meters
+            if self.saving:
+                wanted = "mix" if self.cfg.saver_style == "status" else ""
+            visible = bool(wanted) and not self.blank
+            meter_status = {**self.status, "_meter_detail": True} if wanted == "detail" else self.status
             self.ui.levels = self.ballistics.read(self.load_levels(meter_status, now, visible), now, visible)
         self.draw(now)
 
@@ -185,61 +207,82 @@ class App:
 
     def press(self, event, now):
         self.notifier.dismiss()
-        self.ui.notification = ()
+        self.ui.notification = None
         self.revision += 1
         self.last_input = now
         if self.blank or self.saving:   # the first touch only wakes the display
             self.wake(self.blank)
             return
         commands = self.ui.handle(event, self.status, now)
-        remote = [c for c in commands if not c.startswith("ui ")]
-        if remote:
-            done, self.ui.message = self.ui.message, WORKING
-            self.ui.message_kind, self.ui.message_until = 'busy', float('inf')
-            if self.submit_command is None:
-                self.draw(now)
-        for command in commands:
-            if command.startswith("ui "):
-                _, key, value = command.split()
-                error = self.set_pref(key, value)
-            elif self.submit_command is not None:
-                future = self.submit_command(command)
-                self.pending.append((command, future, done, self.revision))
-                continue
-            else:
-                error = self.run_command(command)
+        for command in [c for c in commands if c.startswith("ui ")]:
+            _, key, value = command.split()
+            error = self.set_pref(key, value)
             if error:
-                self.log(f"rpi-audio-ui: {command}: {error}")
-                self.ui.message = error[:ui.COLS]
-                self.ui.message_kind, self.ui.message_until = 'error', float('inf')
-        if remote and self.submit_command is None and self.ui.message == WORKING:
-            self.ui.message = done or 'Saved'
-            self.ui.message_kind, self.ui.message_until = 'success', now + 2
+                self.failed(command, error)
+        remote = [c for c in commands if not c.startswith("ui ")]
+        if remote:   # what the screen says about them waits until the last one is done
+            said, kind = self.ui.message, self.ui.message_kind
+            self.ui.message = ""
+            for command in remote:
+                level = LEVEL.fullmatch(command)
+                if level:
+                    self.levels.pop(level[1], None)
+                    self.levels[level[1]] = command
+                    self.send_levels(now)
+                else:   # in the order the user did things
+                    self.send_levels(now, True)
+                    self.send(command, said if command is remote[-1] else "", kind, now)
+            self.poll_commands(now)
+        elif self.ui.message and self.ui.message_kind != "error":
+            self.ui.message_until = now + SAID_S
 
-    def poll_commands(self, now=None):
-        """Collect results without holding up input; an older result must not overwrite a newer screen."""
-        waiting = []
-        for command, future, message, revision in self.pending:
-            if not future.done():
-                waiting.append((command, future, message, revision))
+    def send(self, command, message, kind, now):
+        self.pending.append(Sent(command, self.submit(command), message, kind, self.revision, now))
+
+    def send_levels(self, now, everything=False):
+        """Sends the levels that wait: one at a time and not too often, always the newest, so that the encoder never
+        leaves a queue behind; `everything` when another command must come after them."""
+        while self.levels:
+            busy = any(LEVEL.fullmatch(sent.command) for sent in self.pending) or now - self.level_at < LEVEL_S
+            if busy and not everything:
+                return
+            command = self.levels.pop(next(iter(self.levels)))
+            self.level_at = now
+            self.send(command, "", "success", now)
+
+    def failed(self, command, error):
+        """Says it in full until the next touch, and shows again what the service has, not what was asked for."""
+        self.log(f"rpi-audio-ui: {command}: {error}")
+        self.ui.overlay.clear()
+        self.ui.say(error[:1].upper() + error[1:], "error")
+
+    def poll_commands(self, now):
+        """Collects results without holding up input. An older success says nothing over a newer screen; a failure is
+        always shown, except over a shutdown that goes on."""
+        running = []
+        for sent in self.pending:
+            if not sent.future.done():
+                running.append(sent)
                 continue
             try:
-                error = future.result()
+                error = sent.future.result()
             except Exception as e:
                 error = str(e) or "failed"
-            if error:
-                self.log(f"rpi-audio-ui: {command}: {error}")
-            power_screen = isinstance(self.ui.screen, ui.PowerWait) and command == f'system {self.ui.screen.action}'
-            if revision == self.revision or power_screen:
-                self.ui.message = error[:ui.COLS] if error else message or 'Saved'
-                self.ui.message_kind = 'error' if error else 'success'
-                self.ui.message_until = float('inf') if error or now is None else now + 2
-        self.pending = waiting
+            waiting = isinstance(self.ui.screen, ui.PowerWait)
+            if error and waiting and sent.command != f"system {self.ui.screen.action}":
+                self.log(f"rpi-audio-ui: {sent.command}: {error}")
+            elif error:
+                self.failed(sent.command, error)
+            elif sent.message and sent.revision == self.revision and not self.ui.message and not waiting:
+                self.ui.say(sent.message, sent.kind)
+                self.ui.message_until = now + SAID_S
+        self.pending = running
+        self.ui.busy_since = min((sent.at for sent in running), default=None)
 
     def wake(self, dark):
         """Back from the screensaver or from dark: the display at its own contrast, and the screen drawn again."""
         self.blank = self.saving = False
-        self.last_rows = None
+        self.last_frame = None
         if self.display:
             if dark:
                 self.safe(lambda: self.display.power(True))
@@ -247,6 +290,8 @@ class App:
 
     def draw(self, now):
         idle = now - self.last_input
+        if idle > REST_S or self.blank:
+            self.ui.rest()
         if self.cfg.idle_s and not self.blank and idle > self.cfg.idle_s:
             self.blank = True
             if self.display:
@@ -256,7 +301,7 @@ class App:
         if self.display is None and now >= self.retry_at:
             try:
                 self.display = self.make_display()
-                self.last_rows, self.said_down, self.saving = None, False, False
+                self.last_frame, self.said_down, self.saving = None, False, False
                 self.log("rpi-audio-ui: display ready")
             except OSError as e:
                 self.retry_at = now + RETRY_S
@@ -270,13 +315,12 @@ class App:
                 self.saving = self.safe(lambda: self.display.contrast(SAVER_CONTRAST))
                 if self.display is None:
                     return
-            rows = ui.saver_rows(self.cfg.saver_style, now, self.clock(), self.status, self.ui.hardware, self.ui.levels)
+            frame = ui.saver(self.cfg.saver_style, now, self.clock(), self.status, self.ui.hardware, self.ui.levels)
         else:
-            self.ui.notice = "" if self.status else NO_SERVICE
-            rows = self.ui.render(self.status, now)
-        if rows != self.last_rows:
-            if self.safe(lambda: self.display.show(render.draw_rows(self.canvas, rows))):
-                self.last_rows = rows
+            frame = self.ui.render(self.status, now)
+        if frame != self.last_frame:
+            if self.safe(lambda: self.display.show(render.draw(self.canvas, frame))):
+                self.last_frame = frame
 
     def close(self):
         """Leaves the display dark (a lit OLED left on the last screen burns in)."""

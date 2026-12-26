@@ -102,7 +102,7 @@ A profile can hold reservations only, an independent complete setup (`state`), o
 
 `host_profile` stores the selection. `host default` follows `[host] profile`, or `[slots]` when none is configured. In Hub, changing reservations updates preferred USB allocations without stopping local bridges. Explicit audio routes change only when a full setup or scene is loaded. Loading a setup can immediately change routes, names, levels, mute and output flags; it never changes engine mode. The state and profile commands use the shared lock.
 
-On the OLED: Outputs → Host → **Save current as...** → **Reservations only** / **Full setup + names** creates `host-1`, `host-2`, etc. Select a profile → **Use this profile**, **Details**, or **Attach a scene...**. User profiles also offer confirmed updates and deletion. Rename using the same CLI/MIDI text command. `status` publishes small `host_profile_details` metadata with type, origin, reservations and linked-scene availability; full snapshots stay in the store.
+On the OLED: System → USB host → Setups → **Save as new** → **Everything** (names included) / **Channel plan only** (the reservations) creates `host-1`, `host-2`, etc. Select a setup → **Use it**, **Details**, or **Link to a scene**. User profiles also offer confirmed updates and deletion. Rename using the same CLI/MIDI text command. `status` publishes small `host_profile_details` metadata with type, origin, reservations and linked-scene availability; full snapshots stay in the store.
 
 ### Device routes
 

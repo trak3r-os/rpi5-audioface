@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Brief, bounded connection notices. Baseline snapshots do not announce devices already plugged in."""
+"""Brief, bounded connection notices (views.Toast). Baseline snapshots do not announce devices already plugged in."""
 
 from collections import deque
 
 import ui
+from views import Toast
 
 SHOW_S = 3.0
 
@@ -12,11 +13,11 @@ class Notifier:
     def __init__(self):
         self.previous, self.blocked = None, {}
         self.queue = deque(maxlen=8)
-        self.current, self.until = (), 0.0
+        self.current, self.until = None, 0.0
         self.changed = False
 
     def dismiss(self):
-        self.current, self.until = (), 0.0
+        self.current, self.until = None, 0.0
         self.queue.clear()
 
     def read(self, status, hardware, now):
@@ -29,18 +30,17 @@ class Notifier:
             if self.previous is not None:
                 before, old_wifi, old_usb = self.previous
                 for key in sorted(devices.keys() - before.keys()):
-                    dev = devices[key]
-                    self.queue.append((f"+ {ui.device_label(dev)}", ui.device_mode(dev)))
+                    self.queue.append(Toast(ui.device_label(devices[key]), "Connected", "plug"))
                 for key in sorted(before.keys() - devices.keys()):
-                    self.queue.append((f"- {ui.device_label(before[key])}", "Device disconnected"))
+                    self.queue.append(Toast(ui.device_label(before[key]), "Unplugged", "unplug"))
                 if wifi != old_wifi and wifi != "unknown" and old_wifi != "unknown":
-                    self.queue.append(("WiFi connected", hardware.get("wifi", {}).get("name", "")) if wifi == "up"
-                                      else ("WiFi disconnected", "Check access point"))
+                    self.queue.append(Toast("WiFi", hardware["wifi"].get("name") or "Connected") if wifi == "up"
+                                      else Toast("WiFi", "Disconnected", "unplug"))
                 if usb != old_usb and usb != "unknown" and old_usb != "unknown":
                     if usb == "configured":
-                        self.queue.append(("USB host connected", "Bridge ready to use"))
+                        self.queue.append(Toast("USB host", "Connected", "plug"))
                     elif usb == "not attached":
-                        self.queue.append(("USB host unplugged", "Bridge disconnected"))
+                        self.queue.append(Toast("USB host", "Unplugged", "unplug"))
             self.previous = snapshot
         if status:
             blocked = {}
@@ -54,16 +54,12 @@ class Notifier:
                     if why:
                         blocked[(dev["identity"], side)] = why
                         if self.blocked.get((dev["identity"], side)) != why:
-                            if "budget" in why.lower():
-                                title, detail = f"USB full: {ui.device_label(dev)}", "Unplug unused device"
-                            elif "channels" in why.lower():
-                                title, detail = "No free USB channels", "Review channel map"
-                            else:
-                                title, detail = "Device cannot start", "Check device details"
-                            self.queue.append((title, detail))
+                            detail = "USB port full" if "budget" in why.lower() else \
+                                "No free channels" if "channels" in why.lower() else "Cannot start"
+                            self.queue.append(Toast(ui.device_label(dev), detail, "error"))
             self.blocked = blocked
         if now >= self.until:
-            self.current = ()
+            self.current = None
             if self.queue:
                 self.current = self.queue.popleft()
                 self.until, self.changed = now + SHOW_S, True

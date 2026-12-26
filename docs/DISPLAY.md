@@ -4,77 +4,76 @@ A 128×64 OLED, a rotary encoder with a push button, and two more buttons contro
 
 For a new assembly, start with the [bill of materials and illustrated build steps](MANUAL.md#16-build-your-own-device). They cover the complete Pi/DAC/panel, power/data splitter, GPIO wiring and first-start checks. This page documents the display implementation and configurable pins.
 
-**Status:** running on a Pi 4 with the wiring below (`rpi-audio-ui.service`). The encoder, PUSH and BACK were checked physically. The earlier GPIO 23 CONFIRM wiring did not deliver a reliable press; the default is now GPIO 5, with physical confirmation still pending. PUSH and CONFIRM now perform the same action throughout, including scene saving and loading. See the [illustrated user guide](MANUAL.md) for step-by-step use and [current session notes](hw/2026-11-03-oled-wifi.md) for validation. The terminal simulator `tools/ui-sim.py` needs no hardware.
+**Status:** the panel (OLED, encoder, PUSH and BACK) was checked physically. CONFIRM is on GPIO 5 by default; its physical confirmation is still pending, and PUSH does the same thing everywhere. The [illustrated user guide](MANUAL.md) explains how to use it step by step. `tools/ui-sim.py` plays the interface in a terminal, and `tools/ui-shots.py OUTDIR` draws every screen to PNG; neither needs hardware.
+
+![The main screens](manual/img/display-tour.png)
 
 ## Controls
 
-The service opens on **Overview**. Press or turn the encoder to open the menu; BACK from that menu returns to Overview.
-
 | Input | Does |
 |---|---|
-| Encoder turn | Moves through a list, or changes a level while editing |
-| CONFIRM | Opens a row, toggles a route or a mute, starts a level edit, sets it, loads a preset |
-| Encoder push | The same as CONFIRM throughout the interface |
-| BACK | Goes back, drops an edit, answers "no" |
+| Encoder turn | Moves through what is on the screen, or changes the level on a level page |
+| Encoder push, or CONFIRM | Opens or does what is highlighted |
+| BACK | Goes back one screen. It never changes the sound |
 
-Brief notices announce device, WiFi and USB-host connections and disconnections. They last three seconds, keep the connection bar visible, and disappear on input. They wake the display, with no phantom notices for devices already present at startup. A device held back by USB bandwidth or channel allocation gets a notice; its Connections details explain the reason.
-
-The last main-menu item, **Power**, offers **Shut down** and **Restart**. Each opens a confirmation with **Cancel** selected: turn to the requested action and press PUSH or CONFIRM. BACK cancels. Once accepted, repeated input cannot queue another action. If the request fails, the error remains visible and BACK returns to the confirmation. These are local panel actions, separate from the USB/MIDI daemon commands; the terminal simulator does not execute them.
-
-Shut down stops the system cleanly; wait for the Pi to finish halting before unplugging. The OLED going dark alone is not proof of completion: the UI stops before all shutdown work ends, and normal sleep also blanks it. Restart reboots Linux with the saved configuration intact; keep the supply connected.
+The display rests on the **live screen**: the loaded scene, the input and output meters, and one line that says what the host does or, if something stops the sound, what it is. Any turn or press opens **Home**, and that first touch never changes anything. With a warning on the live screen, Home opens on Check. After five minutes without a touch, or once it has gone dark, the display is back on the live screen.
 
 ## Screens
 
-Eight rows of 21 characters (a 5×7 font in 6×8-pixel cells): a title, six content rows, and connection indicators. The home menu has no title, so its list starts on the top row and shows seven items; other screens use white titles on black. A small arrow marks the selection without flashing a whole white row, and long lists show their position beside the title. Messages use the row above the connection indicators, with the list adjusting to keep the selected item visible. The display goes dark after `idle_s` seconds without input, and the first touch only wakes it.
+Home is a row of seven places that goes round, each with a line of live information.
 
-The bottom bar updates every two seconds, with three icons:
-
-| Icon | Meaning |
+| Place | What it is for |
 |---|---|
-| WiFi | Signal percentage when connected; `OFF` when disabled, `--` when disconnected, `N/A` when absent, `?` when unknown |
-| Device | Number of physical audio/MIDI devices, including the local pHAT DAC; multiple MIDI ports count as one device. The Pi's HDMI, headphones and USB gadget are excluded |
-| USB | `OFF`: disconnected; `IDLE`: host connected, no audio stream; `LIVE`: audio bridge running; `WAIT`: connecting or waiting for audio; `SIL`: sending silence; `SUSP`: host suspended; `LOC`: standalone mode; `?`: unknown |
+| **Audio** | Connect sources to outputs |
+| **Levels** | A mixer with every input and output |
+| **Scenes** | Eight pads: load or save the whole setup |
+| **MIDI** | Connect MIDI senders to receivers |
+| **Check** | What is wrong and how to fix it, a meter for every signal, and every device |
+| **System** | Network, USB host, audio mode, display, diagnostics |
+| **Power** | Shut down or restart |
 
-These indicators are hidden while the screensaver runs, so they do not leave fixed pixels lit on an idle OLED. A connected USB cable alone does not produce `LIVE`.
-
-- **Overview:** USB-bridge or standalone mode, sample rate, physical-device count, active audio-route groups and MIDI routes/ports, and two compact peak meters. In host mode, IN measures what goes to the host and OUT what comes from it, taking the highest peak across the gadget channels. In Hub/Standalone, IN measures capture bridges and OUT the local mix plus enabled Hub outputs. `--` means unavailable, `-inf` means digital silence, and `CLIP` means a peak at or above 0 dBFS. The bars cover -60 to 0 dBFS.
-
-  Meters read real JACK samples through passive input taps, without opening ALSA devices or changing existing routes. A native C callback collects peaks; Python reads its output without blocking and draws at most five frames per second. The helper never starts JACK and runs only while Overview is visible and awake. Closing the view, entering the screensaver, or losing JACK stops the helper; stale samples become unavailable. The UI unit permits realtime scheduling and memory locking for the native JACK thread; the Python/GPIO loop keeps normal priority. `install.sh --hat` installs the compiler and JACK headers and builds `rpi-audio-meter`. Later updates rebuild an already installed helper as well.
-
-- **Send audio:** first the source stereo pair, then destinations as `[ ]`, `[x]` or waiting `[~]`. **More output pairs...** offers individual destination pairs. A device is not offered to itself.
-- **Outputs:** pHAT DAC, USB host, Network RTP and Link Audio, each with a state, enable switch, independent output Level and details. Host offers reservations-only profiles, full setup copies and scene links; Save current as generates a free host-N name. Use this profile, scene changes, overwrites and deletion have explicit actions and confirmations. Audio mode selects Hub, USB host clock or Standalone DAC and confirms the interruption.
-- **Scenes:** eight slots, each with visible Load and Save here actions; saving asks before replacing the slot.
-- **MIDI:** choose a sender, then select receivers. The local list is available in Hub/Standalone; original host mode continues using gadget MIDI cable mapping.
-- **Levels & mute:** physical devices' In/Out mute and available hardware levels. `~` marks a bridge waiting for USB bandwidth.
-
-- **Connections:** USB-host and WiFi details, then a list of the physical audio/MIDI devices, available even when audio is idle. Select a device to see its mode, bus, bridge state, input/output channels, active rates, MIDI capability, assigned USB channel ranges and MIDI cables. Saved assignments are explicitly marked `saved` while idle; standalone mode uses local routing instead. Scroll to the lower rows for mappings and failure reasons. Prefixes: `A+M` audio and MIDI, `I/O` full-duplex audio, `IN` capture only, `OUT` playback only, `MID` MIDI only, `LOC` local DAC. In Hub, To USB and From USB show explicit selected routes instead of claiming the old reservations are connected. USB details show the engine mode (USB bridge, Hub or Standalone), connection state, sample rate and gadget channels. WiFi details show the connection, network name, IP and signal. These screens are read-only; use Levels & mute, Send audio or MIDI to change routing and levels.
-
-- **Status:** Machine & buffers shows CPU/RAM bars, temperature, rate, buffers and DSP data. All inputs and All outputs show separate real peak bars and endpoint details. Profile readiness reports Ready/Partial/Error with reasons. Session counters and Recent events use the independent always-on JACK observer and retain history through service restarts during this boot.
-
-- **Settings:** the display's own settings. CONFIRM steps a row to its next value and wraps round. A change applies at once and is kept across restarts.
+- **Audio** lists the sources; from the highlighted one, a line goes to each output it plays on, dotted when it waits for something. Press it (and, for a device with several stereo pairs, choose the pair) to see one output at a time with the cable drawn: turn to go through the outputs, press to plug or unplug. An output with several pairs, such as the USB host, gets the first free pair; another press opens the list of its pairs with what is already on each one, to add, move or remove. With no free pair, the list opens at once. Several sources on one output are mixed, and the display says so on a host pair. Each switch changes exactly one connection. A device that is not plugged in keeps its connections: it stays in the list as unplugged so that they can be removed. Connections that belong to another audio mode are not shown. In USB-host mode, the line also shows the host channels that each device gets by itself.
+- **MIDI** works the same way. The USB host is among the receivers: each port has a cable of its own to it, always connected. The USB host's row opens the map of those cables. In USB-host mode the host does the MIDI, and there is nothing to connect here.
+- **Levels** shows a strip per input and output of the audio mode in use, inputs first, and starts on the DAC. Press one for its own page: turn to change the level (it is heard at once), press to mute or unmute. A device whose level was never set says so: turning proposes one, and a press applies it. Some devices have no level control and can only be muted.
+- **Scenes:** press a saved pad to choose between Load and Save; saving over one asks first. An empty pad offers to save there. A triangle marks the loaded scene. When something has changed since it was loaded, its pad offers Reload and Save, and the other pads warn that loading loses the changes.
+- **Check** puts the problems first, the ones that stop the sound at the top. A press explains one and, where it can, offers the fix (its level and mute, or the connections). Something that is muted but not connected is not a problem. **Signals** has a live meter for each input and output; a press shows its state, rate and buffers. **Devices** lists what is plugged in and what is missing, with channels, USB port and the reason when one cannot start.
+- **System → Network:** WiFi and cable addresses, and the RTP and Link Audio streams with their switch and level. **USB host:** the map of host channels, the host setups (use, save, link to a scene, delete), the USB latency and the connection. **Audio mode:** all outputs (the DAC, the host and the network together: Hub), USB host only, or DAC only. **Diagnostics:** the machine, how full each USB port is, the event log, the counters since the start, and whether everything the setup needs is there.
+- **System → Display:** a press steps a row to its next value and wraps round. A change applies at once and is kept across restarts.
 
   | Row | Values |
   |---|---|
   | Sleep | never, 15 s, 30 s, 1, 2, 5 or 10 min without input before the display goes dark (`idle_s`) |
-  | Saver | off, 10, 20, 30 or 60 s, 2 or 5 min without input before the screensaver (`saver_s`) |
-  | Style | `bounce` (moving name), `clock` (moving time) or `status` (machine and buffer panels) (`saver_style`) |
-  | Bright | 10, 25, 50, 75 or 100 % (`contrast`) |
-  | Flip | turns the picture 180° (`flip`) |
-  | Encoder | normal or reversed (`invert_encoder`) |
+  | Screensaver | off, 10, 20, 30 or 60 s, 2 or 5 min without input before the screensaver (`saver_s`) |
+  | Saver shows | the name, the clock or the status (`saver_style`) |
+  | Brightness | 10, 25, 50, 75 or 100 % (`contrast`) |
+  | Upside down | turns the picture 180° (`flip`) |
+  | Knob reversed | for a knob that turns the wrong way (`invert_encoder`) |
 
-  The screensaver dims the display and moves its picture one cell every 3 s, so no pixel stays lit. The first touch only ends it, like waking a dark display. If Sleep is shorter than Saver, the display goes dark first. The clock is the Pi's own (set the time zone with `timedatectl`).
+- **Power** asks before it does anything, with Cancel highlighted. Once accepted, nothing else can be queued; if it fails, the error stays on the screen and BACK returns. Shut down stops the system cleanly: wait for the Pi to finish before unplugging. A dark OLED alone is no proof of that, because the display stops before the rest does. These are actions of this panel, not commands of the service.
 
-A change to a level, a mute or a route shows as made at once and is confirmed when the service's status catches up (within a couple of seconds). A button that runs a command shows `working...` above the connection bar until it is done. Commands run in order in a worker. A separate worker owns all OLED I²C operations, including wake, settings and recovery. It keeps only the latest frame, so slow transfers cannot queue old screens or block the encoder. Only the changed columns of changed OLED pages are transferred; moving between short menu labels normally changes just two four-byte arrow spans. Input decoding uses the kernel's edge times so queued button releases are not mistaken for bounce. Failed transfers retry after 10 ms, increasing to a 50 ms cap, without switching the OLED off/on. A failed page is fully resent to repair partial writes; a removed adapter or invalid descriptor is reopened. Recovery times, slow transfers and input-loop stalls are logged separately in `journalctl -u rpi-audio-ui`.
+Everything that replaces, deletes or interrupts asks first, always on the same two-button screen with the harmless answer highlighted.
 
-Output and endpoint lists put names first and align states on the right. Host-profile type, selection (`*`) and availability marks also sit on the right. Long selected names and titles pause for about 1.4 seconds, then scroll within their own space; state labels and the connection bar stay fixed. Short names remain static. Detail headers use shorter labels such as Session, Machine and Profile state when space is limited.
+### Messages
 
-The main output-level editor uses a double-size percentage above its bar. Turn to adjust, press to save, or BACK to cancel. The destination name remains visible above the value.
+A card over the lower half says that something was done (two seconds) or that a device, the WiFi or the USB host came or went (three seconds; it also wakes the display). An error stays, in full, until a touch once it has been shown, and that touch only closes it. A command that takes more than half a second shows an hourglass in the corner.
 
-Overview's last line identifies the active scene, or the host profile when no scene has been selected. After a scene is loaded or saved, its selection survives restarts. A leading `*` before its name means the saved setup fields have changed since that operation; reverting those changes clears the mark. The Scenes list marks the active slot `live` or `*edit`. Existing setups gain a scene identity the next time you load or save one; they are not guessed from similar settings.
+A change shows as made at once and is confirmed by the service's status within a couple of seconds; if the service refuses it, the display goes back to what the service has. Turning a level sends at most two commands a second, always the newest value, and the last one always arrives.
 
-Audio meters attack immediately, release at 18 dB/s, retain the peak marker for 0.8 s and latch CLIP for 1.5 s. Missing/stale data still becomes `--` immediately. Editing uses a pencil icon; command progress, success and failure use hourglass, tick and cross icons. Successful save messages clear after two seconds, while failures remain until input. A success means the command was stored; the actual adapter state remains visible separately.
+### Sleep and screensaver
 
-The source-first workflow is implemented: Send audio and MIDI choose a sender, then destinations. Outputs controls each adapter and Audio mode. Scenes offers explicit Load and Save here actions; PUSH and CONFIRM do the same thing. See the [illustrated manual](MANUAL.md) and [output implementation](OUTPUTS.md).
+The display goes dark after `idle_s` seconds without input. The screensaver dims it and moves its picture every six seconds, so that no pixel stays lit. The first touch only wakes it. The clock is the Pi's own (set the time zone with `timedatectl`). The `status` screensaver goes through three pages: the machine, the audio engine, and the connections or the problem that stops the sound.
+
+### Meters
+
+The meters show real peaks, from -60 to 0 dBFS. `--` means that there is no measurement, `-inf` digital silence and `CLIP` a peak at or above 0 dBFS. They rise at once, fall at 18 dB/s, hold the peak mark for 0.8 s and `CLIP` for 1.5 s. On the live screen, in Hub and DAC-only modes IN is what the devices send and OUT what plays on the outputs; in USB-host mode IN is what goes to the host and OUT what comes from it.
+
+They read JACK through passive taps, without opening ALSA devices or changing routes. A native C helper (`rpi-audio-meter`, built by `install.sh --hat`) collects the peaks and never starts JACK. It runs only while a screen that shows meters is visible and awake, with at most 64 endpoints and 128 taps.
+
+## How it is built
+
+`ui.py` is a state machine from the encoder's events to a frame (`views.py`) and the commands to send. `render.py` and `gfx.py` draw the frame, `health.py` finds the problems, and `uiservice.py` runs the loop. None of the first five touches hardware or the system.
+
+Commands run in order in a worker. Another one owns the I²C bus, including wake, settings and recovery. It keeps only the latest frame, so a slow transfer cannot queue old screens or block the encoder, and it sends only the changed columns of changed pages: a whole frame takes about 0.1 s at the default bus speed. Input decoding uses the kernel's edge times, so queued button releases are not mistaken for bounce. A failed transfer is retried after 10 ms, up to a 50 ms cap, without switching the OLED off and on, and its page is sent whole again; a removed adapter is reopened. Recovery times, slow transfers and input-loop stalls are logged in `journalctl -u rpi-audio-ui`.
 
 ## Wiring (a 9-pin encoder board with an I2C OLED, and a Pimoroni pHAT DAC)
 
@@ -96,9 +95,7 @@ The OLED is an **SH1106**, 128×64, at I2C address **0x3C** (`SH1106LCDI2CAddres
 
 ## The service
 
-WiFi details are also available directly under **Status → WiFi**, including connection state, network name, IP address and signal strength.
-
-`rpi-audio-ui.service` reads `/run/rpi-audio/status.json` twice a second (a file older than ten seconds counts as no service: the row above the connection bar then says so) and runs each command through `rpi-audiod cmd TEXT`. A separate background worker reads NetworkManager's connection information (`nmcli`, without rescanning), the USB controller state in sysfs and physical audio/MIDI cards in `/proc/asound` every two seconds. These reads do not block the encoder or depend on commands finishing. Missing GPIO is retried every five seconds; the display worker retries I²C independently. `install.sh --hat` (or `tools/deploy.sh --enable --hat`) enables it and installs `python3-smbus2` and `python3-libgpiod`; without `--hat` its files are installed but it does not run. For Python-only UI updates on an installed Pi, `tools/deploy.sh --ui-only` backs up and updates the display service and restarts it if running, preserving the audio service, configuration and boot settings.
+`rpi-audio-ui.service` reads `/run/rpi-audio/status.json` twice a second (a file older than ten seconds counts as no service, and the live screen then says so) and runs each command through `rpi-audiod cmd TEXT`. A separate background worker reads NetworkManager's connection information (`nmcli`, without rescanning), the USB controller state in sysfs and physical audio/MIDI cards in `/proc/asound` every two seconds. These reads do not block the encoder or depend on commands finishing. Missing GPIO is retried every five seconds; the display worker retries I²C independently. `install.sh --hat` (or `tools/deploy.sh --enable --hat`) enables it and installs `python3-smbus2` and `python3-libgpiod`; without `--hat` its files are installed but it does not run. For Python-only UI updates on an installed Pi, `tools/deploy.sh --ui-only` backs up and updates the display service and restarts it if running, preserving the audio service, configuration and boot settings.
 
 Settings go in the `[ui]` table of `/etc/rpi-audio/rpi-audio.toml` or a file in `rpi-audio.d/` (all optional):
 
@@ -114,6 +111,4 @@ Settings go in the `[ui]` table of `/etc/rpi-audio/rpi-audio.toml` or a file in 
 | `invert_encoder` | false | for a knob that turns the wrong way |
 | `pins` | the table above | BCM numbers, only the ones that differ: `pins = { confirm = 23 }` |
 
-What the Settings screen keeps goes in `/var/lib/rpi-audio-ui/settings.json` and wins over the file; delete it to go back to the file's values. A key that is unknown or has a wrong value is logged and ignored. Clockwise is the encoder's A line (TRA) changing before B, as on a KY-040; swap with `invert_encoder` if yours is wired the other way.
-
-The `status` screensaver rotates machine, buffer and audio-summary panels every six seconds and moves them on both axes, without a fixed footer. Metrics come from the background `/proc`/sysfs snapshot and passive JACK helper. Active Status views also report JACK rate, period, DSP load while the separate session observer collects xrun notifications even with the OLED asleep. Separate endpoint meters are bounded to 64 groups and 128 taps; unavailable measurements show `--`. The first touch wakes the display; Sleep still applies.
+What the Display screen keeps goes in `/var/lib/rpi-audio-ui/settings.json` and wins over the file; delete it to go back to the file's values. A key that is unknown or has a wrong value is logged and ignored. Clockwise is the encoder's A line (TRA) changing before B, as on a KY-040; swap with `invert_encoder` if yours is wired the other way.

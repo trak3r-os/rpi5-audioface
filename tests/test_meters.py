@@ -8,7 +8,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "bridge/rpi-audio-ui"))
 import meters  # noqa: E402
-import ui  # noqa: E402
+import views  # noqa: E402
 
 
 def test_meter_release_peak_hold_clip_latch_and_missing_data():
@@ -18,7 +18,7 @@ def test_meter_release_peak_hold_clip_latch_and_missing_data():
     assert .1 < low['in'] < 1.2 and low['in'].peak == 1.2 and low['in'].clipped
     assert low['_dsp_load'] == 3
     assert b.read({'in': .1}, .51)['in'] == low['in']  # no extra decay frame between OLED refreshes
-    assert ui.meter_row('IN', low['in']).meter[2] == 'CLIP'
+    assert views.meter(low['in']) == views.Meter(-7, 0, True) and views.meter(low['in']).text == 'CLIP'
     later = b.read({'in': .1}, 1.6)['in']
     assert later.peak < 1.2 and not later.clipped
     assert b.read({}, 1.7) == {}
@@ -35,11 +35,8 @@ def test_bad_samples_are_unavailable(line):
 
 
 def test_real_amplitudes_display_dbfs_silence_unavailable_and_clipping():
-    assert ui.meter_row("IN", 0.25).meter[2] == "-12"
-    assert ui.meter_row("IN", 0.5).meter[2] == "-6"
-    assert ui.meter_row("IN", 0).meter[1:3] == (0, "-inf")
-    assert ui.meter_row("OUT", None).meter[1:3] == (-1, "--")
-    assert ui.meter_row("OUT", 1.25).meter[1:] == (18, "CLIP", True)
+    assert [views.meter(a).text for a in (0.25, 0.5, 0, None, 1.25, float("nan"))] == [
+        "-12", "-6", "-inf", "--", "CLIP", "--"]
 
 
 def test_ports_follow_the_engine_and_do_not_open_alsa():

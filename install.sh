@@ -403,7 +403,7 @@ install -d "$(dirname "$POWER_POLICY")"
 install -m 440 "$here/config/rpi-audio-power.sudoers" "$POWER_POLICY"
 install -d "$LIB/ui"
 install -m 755 "$here/bridge/rpi-audio-ui/rpi-audio-ui" "$LIB/ui/"
-install -m 644 "$here"/bridge/rpi-audio-ui/{font5x7,health,inputs,meters,notices,render,sh1106,telemetry,ui,uiservice}.py "$LIB/ui/"
+install -m 644 "$here"/bridge/rpi-audio-ui/{gfx,health,inputs,meters,notices,render,sh1106,telemetry,ui,uiservice,views}.py "$LIB/ui/"
 install -m 644 "$here/bridge/rpi-audio-ui/meter.c" "$LIB/ui/"
 if ((!staging)) && { ((hat)) || [[ -x $LIB/ui/rpi-audio-meter ]]; }; then
   cc -O2 -std=c11 -Wall -Wextra -Werror "$here/bridge/rpi-audio-ui/meter.c" -ljack -lm -o "$LIB/ui/rpi-audio-meter.new"

@@ -2,6 +2,7 @@
 """The small-display interface (bridge/rpi-audio-ui/ui.py): screens, navigation and the commands it sends."""
 
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -9,26 +10,49 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "bridge" / "rpi-audio-ui"))
 sys.path.insert(0, str(ROOT / "bridge" / "rpi-audiod"))
+import health  # noqa: E402
 import midi  # noqa: E402
 import routing  # noqa: E402
 import ui as display  # noqa: E402
+import views  # noqa: E402
 
 MIXER, GP, TRK = "usb-mixer", "usb-gp150", "usb-tracker"
+RUN = {"muted": False, "running": True, "rate": 48000}
 
 
-def status(routes=None, presets=None, **extra):
+def route(src, dst, src_pair=1, dst_pair=1, waiting=None):
+    return {"src": src, "dst": dst, "src_pair": src_pair, "dst_pair": dst_pair, "waiting": waiting}
+
+
+def status(routes=(), presets=(), **extra):
+    """A hub: a mixer, a guitar box with four channels out, an eight-channel tracker, the DAC and the USB host."""
     devices = [
-        {"identity": MIXER, "card": "CODEC", "name": "Mixer", "in": {"channels": 2, "muted": False}},
-        {"identity": GP, "card": "GP150", "name": "GP-150", "in": {"channels": 2, "muted": False, "level": 100},
-         "out": {"channels": 2, "muted": False, "level": 80}},
-        {"identity": TRK, "card": "Tracker", "name": "Tracker", "in": {"channels": 2, "muted": False},
-         "out": {"channels": 2, "muted": False}},
-    ]
-    out = {"devices": devices, "presets": presets or []}
-    if routes:
-        out["routes"] = routes
-    out.update(extra)
-    return out
+        {"identity": MIXER, "card": "CODEC", "name": "Mixer", "in": {"channels": 2, "level": None, **RUN}},
+        {"identity": GP, "card": "GP150", "name": "GP-150", "in": {"channels": 2, "level": 100, **RUN},
+         "out": {"channels": 4, "level": 80, **RUN}},
+        {"identity": TRK, "card": "Tracker", "name": "Tracker", "in": {"channels": 8, "level": None, **RUN},
+         "out": {"channels": 2, "level": None, **RUN}},
+        {"identity": "local-dac", "card": "dac", "name": "pHAT DAC", "local": True,
+         "out": {"channels": 2, "fixed_level": True, **RUN}},
+        {"identity": "usb-host", "name": "USB host", "virtual": True, "in": {"channels": 26, **RUN},
+         "out": {"channels": 26, **RUN}}]
+    outputs = [{"identity": "local-dac", "name": "pHAT DAC", "enabled": True, "level": 100, "state": "active"},
+               {"identity": "usb-host", "name": "USB host", "enabled": True, "level": 100, "state": "active"},
+               {"identity": "network-rtp", "name": "Network RTP", "enabled": False, "level": 80, "state": "disabled"}]
+    return {"engine_mode": "hub", "hub": {"channels": 2, "rate": 48000}, "jack_ready": True,
+            "host_playback_rate": 44100, "devices": devices, "routes": list(routes), "outputs": outputs,
+            "presets": list(presets), **extra}
+
+
+def in_host_mode(st):
+    """The same Pi with the host's clock: its DAC and the host are no devices, and each device goes to the host."""
+    st = {k: v for k, v in st.items() if k != "hub"}
+    st.update(engine_mode="host", gadget_channels=26, devices=st["devices"][:3])
+    st["devices"][0]["in"]["start"] = 3
+    return st
+
+
+SCENES = ({"slot": 1, "name": "Live"}, {"slot": 3, "name": "Practice"})
 
 
 def press(u, st, *events, now=0.0):
@@ -39,539 +63,852 @@ def press(u, st, *events, now=0.0):
 
 
 def text(u, st, now=0.0):
-    return display.plain(u.render(st, now))
+    return views.plain(u.render(st, now))
 
 
-def test_overview_active_scene_and_transient_command_feedback():
-    u = display.UI(overview=True)
-    st = status(active_scene={'slot': 2, 'name': 'Live', 'modified': True})
-    assert 'Scene: *Live' in u.render(st)[6].text
-    u.stack = [display.Presets()]
-    assert u.render(st)[2].badge == '*edit'
-    u.message, u.message_kind, u.message_until = 'Saved', 'success', 2
-    assert u.render(st, 1)[-2].icon == 'check'
-    u.render(st, 3)
-    assert not u.message
+def chosen(u, st):
+    """What a press would act on."""
+    view = u.render(st).view
+    if isinstance(view, views.Home):
+        return view.name
+    if isinstance(view, views.Cable):
+        return view.target
+    if isinstance(view, views.Patch):
+        return view.sources[view.cursor] if view.sources else ""
+    if isinstance(view, views.Choice):
+        return view.buttons[view.chosen]
+    if isinstance(view, views.Mixer):
+        return f"{view.strips[view.cursor].name} {view.strips[view.cursor].side}"
+    return view.items[view.cursor].label if view.items else ""
 
 
-def test_every_screen_is_the_size_of_the_display():
+def pick(u, st, *labels, now=0.0):
+    """Turns to each label and presses it, as a user would; returns the commands sent."""
+    sent = []
+    for label in labels:
+        for turn in ("cw", "ccw"):
+            for _ in range(30):
+                if chosen(u, st) == label:
+                    break
+                sent += u.handle(turn, st, now)
+            if chosen(u, st) == label:
+                break
+        assert chosen(u, st) == label, (label, text(u, st))
+        sent += u.handle("push", st, now)
+    return sent
+
+
+def at(st, *labels):
+    """An interface opened at Home and taken to a place."""
     u = display.UI()
-    st = status()
-    for events in ((), ("confirm",), ("back", "cw", "confirm"), ("back", "cw", "confirm", "confirm"),
-                   ("back", "back", "cw", "cw", "confirm")):
-        press(u, st, *events)
-        rows = u.render(st)
-        assert len(rows) == display.ROWS and all(len(r.text) == display.COLS for r in rows)
-        assert not rows[0].inverse or rows[0].selected   # home has no title: its top row may be the cursor
+    press(u, st, "push")
+    assert pick(u, st, *labels) == []
+    return u
 
 
-def test_home_and_navigation():
-    u, st = display.UI(), status()
-    assert [r.rstrip() for r in text(u, st)[:4]] == [">Send audio", " Outputs", " Levels & mute", " MIDI"]
-    press(u, st, "cw", "cw", "confirm")
-    assert text(u, st)[0].strip() == "Levels & mute"
-    press(u, st, "back")
-    assert text(u, st)[2].startswith(">Levels & mute")
-    press(u, st, "ccw", "ccw", "ccw")
-    assert text(u, st)[0].startswith(">Send audio")
+# --- the resting screen and the carousel ------------------------------------------------------
+
+def test_the_resting_screen_shows_the_scene_the_meters_and_the_host():
+    st = status([route(MIXER, "local-dac")], SCENES, active_scene={"slot": 3, "name": "Practice", "modified": True})
+    u = display.UI()
+    u.levels = {"in": 0.5, "out": 1.0}
+    u.hardware = {"usb_state": "configured"}
+    assert text(u, {**st, "feeder": "jack"}) == ["Practice", "IN -6", "OUT CLIP", "Host audio on", "48 kHz"]
+    assert u.screen.meters == "mix"
+    u.levels = {}
+    assert text(u, st)[1:3] == ["IN --", "OUT --"]
+    # Without a scene it says what the hub is, and without a service that there is none.
+    assert text(u, status([route(MIXER, "local-dac")]))[0] == "Audio hub"
+    assert text(u, {})[:4] == ["rpi-audio", "IN --", "OUT --", "! Audio service off"]
+
+
+@pytest.mark.parametrize("event", ["cw", "ccw", "push", "confirm"])
+def test_any_touch_opens_home_and_never_changes_the_sound(event):
+    u, st = display.UI(), status([route(MIXER, "local-dac")])
+    assert press(u, st, event) == [] and isinstance(u.screen, display.Home)
+    assert press(u, st, "back", "back") == [] and isinstance(u.screen, display.Live)
+
+
+def test_home_goes_round_and_each_place_says_something_live():
+    st = status([route(MIXER, "local-dac"), route(TRK, "usb-host", 1, 2, "usb-host is not here")], SCENES)
+    st["devices"][1]["out"]["muted"] = True
+    u, seen = at(st), {}
+    for _ in range(7):
+        view = u.render(st).view
+        seen[view.name] = view.info
+        press(u, st, "cw")
+    assert list(seen) == ["Audio", "Levels", "Scenes", "MIDI", "Check", "System", "Power"]
+    assert chosen(u, st) == "Audio"          # round again
+    assert seen["Audio"] == "1 active, 1 waiting" and seen["Levels"] == "GP-150 muted"
+    assert seen["Scenes"] == "2 scenes" and seen["MIDI"] == "Nothing connected" and seen["Check"] == "No problems"
+    press(u, st, "ccw")
+    assert chosen(u, st) == "Power"
+
+
+def test_push_and_confirm_are_the_same_button():
+    st = status([route(MIXER, "local-dac")], SCENES)
+    for path in (("push",) * 4, ("push", "cw", "cw", "push", "push")):
+        a, b = display.UI(), display.UI()
+        assert press(a, st, *path) == press(b, st, *("confirm" if e == "push" else e for e in path))
+        assert text(a, st) == text(b, st)
+
+
+def test_an_unknown_event_is_an_error():
     with pytest.raises(ValueError):
-        u.handle("long", st)
+        display.UI().handle("shake", {})
 
 
-@pytest.mark.parametrize('action', ['poweroff', 'reboot'])
-@pytest.mark.parametrize('button', ['push', 'confirm'])
-def test_power_actions_default_to_cancel_and_need_explicit_selection(action, button):
-    interface, st = display.UI(), status()
-    press(interface, st, *(['cw'] * 8), button)
-    assert isinstance(interface.screen, display.Power)
-    if action == 'reboot':
-        press(interface, st, 'cw')
-    assert press(interface, st, button) == []
-    assert isinstance(interface.screen, display.PowerConfirm) and interface.screen.cursor == 0
-    # A second immediate press chooses Cancel; neither action runs on a double click.
-    assert press(interface, st, button) == [] and isinstance(interface.screen, display.Power)
-    press(interface, st, button)
-    assert press(interface, st, 'back') == [] and isinstance(interface.screen, display.Power)
-    press(interface, st, button, 'cw')
-    assert press(interface, st, button) == [f'system {action}']
-    assert isinstance(interface.screen, display.PowerWait)
-    assert 'Keep power connected.' in text(interface, st)[3] if action == 'reboot' else \
-        'Before unplugging:' in text(interface, st)[3]
-    for event in display.EVENTS:
-        assert interface.handle(event, st) == []
-    assert isinstance(interface.screen, display.PowerWait)
+# --- audio ------------------------------------------------------------------------------------
+
+def test_a_cable_is_plugged_and_pulled_and_shows_it_at_once():
+    st = status()
+    u = at(st, "Audio", "Mixer")
+    assert text(u, st) == ["Mixer", "pHAT DAC [off]", "Push to connect"]
+    assert press(u, st, "push") == [f"route {MIXER} local-dac src=1 dst=1"]
+    assert text(u, st)[1:] == ["pHAT DAC [on]", "Connected"]            # before the service confirms it
+    assert text(u, st, display.OPTIMISM_S + 1)[1] == "pHAT DAC [off]"   # and not for ever if it never does
+    st["routes"] = [route(MIXER, "local-dac")]
+    assert text(u, st)[1] == "pHAT DAC [on]"
+    assert press(u, st, "push") == [f"unroute {MIXER} local-dac src=1 dst=1"]
 
 
-def test_failed_power_request_can_return_without_losing_the_error_on_other_input():
-    interface = display.UI()
-    interface.stack += [display.Power(), display.PowerConfirm('poweroff'), display.PowerWait('poweroff')]
-    interface.message, interface.message_kind = 'permission denied', 'error'
-    for event in ('cw', 'push', 'confirm'):
-        assert interface.handle(event, {}) == [] and interface.message == 'permission denied'
-    assert interface.handle('back', {}) == [] and isinstance(interface.screen, display.PowerConfirm)
+def test_the_patch_shows_where_each_source_goes_and_what_waits():
+    away = "usb-7777:0001-x"
+    st = status([route(TRK, "local-dac"), route(TRK, "usb-host", 1, 2, "usb-host is not here"),
+                 route(away, "local-dac", waiting=f"{away} is not here")])
+    u = at(st, "Audio")
+    pick_names = u.render(st).view.sources
+    assert pick_names == ("Mixer", "GP-150", "Tracker", "USB host", "USB 0001")   # what is away comes last
+    assert text(u, st)[-1] == "Push to connect"
+    press(u, st, "cw", "cw")
+    assert u.render(st).view.targets == (("pHAT DAC", "", False), ("Host", "3-4", True))
 
 
-def test_push_and_confirm_follow_the_same_navigation():
-    for button in ("push", "confirm"):
-        u, st = display.UI(), status()
-        press(u, st, button, button)
-        assert press(u, st, button) == [f"route {MIXER} {GP} src=1 dst=1"]
-        press(u, st, "back", "back", "cw", "cw", button, button)
-        assert press(u, st, button) == [f"mute {MIXER} in on"]
+def test_a_device_is_not_offered_to_itself():
+    st = status()
+    u, targets = at(st, "Audio", "GP-150"), []
+    for _ in range(6):
+        targets.append(chosen(u, st))
+        press(u, st, "cw")
+    assert list(dict.fromkeys(targets)) == ["pHAT DAC", "USB host", "Tracker"]
 
 
-def test_routes_screen_toggles_a_route_and_shows_it_at_once():
-    u, st = display.UI(), status()
-    press(u, st, "confirm", "confirm")
-    assert [r.rstrip() for r in text(u, st)[1:3]] == [">[ ] GP-150", " [ ] Tracker"]
+def test_a_route_of_a_device_that_is_away_can_be_removed():
+    away = "usb-7777:0001-x"
+    st = status([route(away, "local-dac", 2, 1, f"{away} is not here")])
+    u = at(st, "Audio", "USB 0001")
+    assert isinstance(u.screen, display.PairFrom)      # its connection is on 3-4, not on the first pair
+    press(u, st, "push")
+    assert text(u, st) == ["USB 0001 3-4", "pHAT DAC [waiting]", "USB 0001 unplugged"]
+    assert press(u, st, "push") == [f"unroute {away} local-dac src=2 dst=1"]
+
+
+def test_a_second_press_after_cutting_never_acts_on_a_neighbour():
+    """What is away has a row only for its cables; without them the row stays until the screen is left."""
+    away = "usb-7777:0001-x"
+    waiting = f"{away} is not here"
+    st = status([route(MIXER, away, waiting=waiting), route(MIXER, "local-dac")])
+    u = at(st, "Audio", "Mixer")
+    assert pick(u, st, "USB 0001") == [f"unroute {MIXER} {away} src=1 dst=1"]
+    st = status([route(MIXER, "local-dac")])
+    assert text(u, st, 9.0)[1:] == ["USB 0001 [off]", "Push to connect"]
+    assert press(u, st, "push", now=9.0) == [f"route {MIXER} {away} src=1 dst=1"]
+
+    st = status([route(away, "local-dac", 1, 1, waiting), route(away, "local-dac", 3, 1, waiting)])
+    u = at(st, "Audio", "USB 0001", "5-6")      # a source, and its channels
+    assert press(u, st, "push") == [f"unroute {away} local-dac src=3 dst=1"]
+    st = status([route(away, "local-dac", 1, 1, waiting)])
+    press(u, st, "back", now=9.0)
+    assert u.render(st, 9.0).view.sources == ("1-2", "5-6") and chosen(u, st) == "5-6"
+    st = status()
+    press(u, st, "back", now=9.0)
+    assert chosen(u, st) == "USB 0001"
+    assert "USB 0001" not in at(st, "Audio").render(st).view.sources
+
+    st = status([route(MIXER, away, 1, 1, waiting), route(MIXER, away, 1, 4, waiting)])
+    u = at(st, "Audio", "Mixer", "USB 0001")      # the channels of a destination
+    assert pick(u, st, "7-8") == [f"unroute {MIXER} {away} src=1 dst=4"]
+    st = status([route(MIXER, away, 1, 1, waiting)])
+    assert press(u, st, "push", now=9.0) == [f"route {MIXER} {away} src=1 dst=4"]
+
+
+def test_a_route_that_waits_says_whether_its_output_is_muted_off_or_missing():
+    gone = "usb-host is not here"
+    st = status([route(MIXER, "usb-host", 1, 2, gone), route("usb-host", "local-dac", waiting=gone)])
+    assert text(at(st, "Audio", "Mixer", ), st)[2] == "Host audio off"
+    st["outputs"][1]["enabled"] = False
+    assert text(at(st, "Audio", "Mixer"), st)[2] == "USB host is muted"
+    assert text(at(st, "Audio", "USB host", "1-2"), st)[2] == "Host audio off"      # what it sends cannot be muted
+    assert [p.title for p in health.problems(st)][0] == "USB host is muted"
+    # A stream that is off is the user's choice: Check has it, and nothing says "unplugged".
+    st = status([route(MIXER, "network-rtp", waiting="network-rtp is not here"), route(MIXER, "local-dac")])
+    assert text(at(st, "Audio", "Mixer"), st)[1] == "pHAT DAC [on]"
+    found = {p.title: p for p in health.problems(st)}
+    assert not found["Network RTP is off"].blocking and not any("unplugged" in title for title in found)
+    u = at(st, "Check", "Network RTP is off", "Level")
+    assert press(u, st, "push") == ["output network-rtp on"]
+
+
+def test_host_mode_leaves_out_the_connections_of_the_other_modes():
+    st = in_host_mode(status([route(GP, "local-dac", waiting="local-dac is not here"),
+                              route(MIXER, "usb-host", waiting="usb-host is not here"), route(MIXER, TRK)]))
+    assert [p.title for p in health.problems(st)] == []
+    u = at(st, "Audio")
+    assert u.render(st).view.targets == (("Tracker", "", False), ("Host", "3-4", False))
+    assert text(at(st, "Audio", "Mixer"), st)[1] == "Tracker [on]"
+    assert " pHAT DAC" not in " ".join(text(at(st, "Check", "Devices"), st))
+    st["devices"][0]["in"]["running"] = True
+    st["routes"] = []
+    u = display.UI()
+    u.hardware = {"usb_state": "configured"}
+    away = {**st, "routes": [route("usb-7777:0001-x", TRK, waiting="usb-7777:0001-x is not here")]}
+    assert text(u, away)[3] == "Host starting"       # sound goes to the host by itself, so what is away is no news
+
+
+def test_cutting_one_host_pair_keeps_the_others():
+    st = status([route(GP, "usb-host", 1, 2), route(GP, "usb-host", 1, 7)])
+    u = at(st, "Audio", "GP-150")
+    assert text(u, st) == ["GP-150", "USB host [on]", "On 3-4, 13-14. Push: channels"]
+    pick(u, st, "USB host")
+    assert chosen(u, st) == "3-4"
+    assert press(u, st, "push") == [f"unroute {GP} usb-host src=1 dst=2"]
+    state = {"routes": [{"src": GP, "dst": "usb-host", "dst_pair": 2}, {"src": GP, "dst": "usb-host", "dst_pair": 7}]}
+    state, _ = midi.apply_command(state, midi.parse_command(f"unroute {GP} usb-host src=1 dst=2"))
+    assert [r.dst_pair for r in routing.from_state(state)] == [7]
+
+
+def test_the_channels_of_a_device_have_names_and_their_own_cables():
+    st = status([route(TRK, "local-dac", 2)])
+    st["devices"][2]["in"]["names"] = ["Kick", "Snare", "Amp L", "Amp R"]
+    u = at(st, "Audio", "Tracker")
+    assert u.render(st).view.sources == ("1-2 Kick/Snare", "3-4 Amp", "5-6", "7-8")
+    assert chosen(u, st) == "3-4 Amp"        # it starts on what is connected
+    pick(u, st, "5-6")
+    assert text(u, st)[0] == "Tracker 5-6"
+    assert press(u, st, "push") == [f"route {TRK} local-dac src=3 dst=1"]
+
+
+def test_host_channels_say_what_is_on_them_and_start_on_a_free_pair():
+    st = status([route(MIXER, "usb-host", 1, 2)], host_profile="stage",
+                host_profile_details={"stage": {"reserve_in": [1, 2]}})
+    u = at(st, "Audio", "GP-150")
+    assert pick(u, st, "USB host") == [f"route {GP} usb-host src=1 dst=3"]       # one press: the first free pair
+    assert text(u, st)[1:] == ["USB host [on]", "On 5-6. Push: channels"]
+    press(u, st, "push")
+    assert text(u, st)[:4] == ["To host channels", " 1-2 reserved [off]", " 3-4 Mixer [off]", ">5-6 [on]"]
+    assert pick(u, st, "3-4 Mixer") == [f"route {GP} usb-host src=1 dst=2"]
+    assert (u.message, u.message_kind) == ("Mixed with Mixer", "info")
+    st["devices"][1]["in"]["start"] = 9      # the pair that the service would give it
+    assert pick(at(st, "Audio", "GP-150"), st, "USB host") == [f"route {GP} usb-host src=1 dst=5"]
+
+
+def test_with_no_free_host_pair_the_user_chooses_where_to_mix():
+    st = status([route(TRK, "usb-host", 1, pair) for pair in (1, 2)])
+    st["devices"][4]["out"]["channels"] = 4
+    u = at(st, "Audio", "Mixer")
+    assert pick(u, st, "USB host") == [] and isinstance(u.screen, display.PairTo)
+
+
+def test_host_mode_shows_the_channels_each_device_has_on_its_own():
+    st = {"engine_mode": "host", "gadget_channels": 10, "devices": [
+        {"identity": GP, "name": "GP-150", "in": {"channels": 6, "slots": 6, "start": 3, "running": True}}]}
+    u = at(st, "Audio")
+    assert u.render(st).view.targets == (("Host", "3-8", False),)
+
+
+def test_a_device_that_leaves_keeps_the_cursor_on_the_same_thing():
+    st = status()
+    u = at(st, "Audio")
+    press(u, st, "cw", "cw")
+    assert chosen(u, st) == "Tracker"
+    del st["devices"][0]
+    assert chosen(u, st) == "Tracker"
+    st["devices"] = []
+    assert "Plug in a device" in text(u, st) and press(u, st, "push", "cw") == []
+    assert text(at({}, "Audio"), {})[-1] == "Audio service off"
+
+
+# --- MIDI -------------------------------------------------------------------------------------
+
+def midi_status(**extra):
+    ports = [{"identity": "usb-keys", "name": "Keys", "port": 0, "in": True, "out": True},
+             {"identity": "usb-box", "name": "Box", "port": 0, "in": True, "out": True},
+             {"identity": "usb-box", "name": "Box", "port": 1, "in": False, "out": True}]
+    return status(midi_ports=ports, midi_routes=[], **extra)
+
+
+def test_midi_has_the_same_cables():
+    st = midi_status()
+    u = at(st, "MIDI")
+    assert u.render(st).view.sources == ("Keys", "Box")
+    pick(u, st, "Keys")
+    assert text(u, st) == ["Keys", "Box 1 [off]", "Push to connect"]
+    assert pick(u, st, "Box 2") == ["midiroute usb-keys/0 usb-box/1"]
+    assert text(u, st)[1] == "Box 2 [on]"
+    st["midi_routes"] = [{"src": "usb-keys/0", "dst": "usb-box/1", "waiting": None}]
+    assert press(u, st, "push") == ["midiunroute usb-keys/0 usb-box/1"]
+    press(u, st, "back", "cw", "push")
+    assert chosen(u, st) == "Keys" and press(u, st, "cw") == [] and chosen(u, st) == "Keys"   # not to itself
+
+
+def test_a_midi_route_of_a_device_that_is_away_can_be_removed():
+    away = "usb-1111:2222-z"
+    st = midi_status()
+    st["midi_routes"] = [{"src": f"{away}/0", "dst": "usb-box/0", "waiting": f"{away}/0 is not here"}]
+    u = at(st, "MIDI", "USB 2222")
+    assert text(u, st)[1] == "Box 1 [waiting]"
+    assert press(u, st, "push") == [f"midiunroute {away}/0 usb-box/0"]
+
+
+def test_the_host_is_among_the_midi_connections_but_cannot_be_unplugged():
+    st = midi_status(midi={"host_connected": True, "endpoints": [{"endpoint": "usb-keys/0", "port": 5}]})
+    u = at(st, "MIDI")
+    assert u.render(st).view.targets == (("Host", "5", False),)
+    pick(u, st, "Keys", "USB host")
+    assert text(u, st)[1:] == ["USB host [on]", "Always connected"] and press(u, st, "push") == []
+    st["midi"]["host_connected"] = False
+    assert text(u, st)[1:] == ["USB host [waiting]", "No USB host"]
+
+
+def test_midi_says_when_there_is_nothing_to_connect():
+    assert "No MIDI devices" in text(at(status(), "MIDI"), status())
+    host = {"engine_mode": "host", "devices": []}
+    assert "The host does the MIDI in this audio mode" in text(at(host, "MIDI"), host)
+
+
+# --- levels -----------------------------------------------------------------------------------
+
+def test_the_mixer_has_every_input_and_output_and_the_encoder_moves_a_level():
+    st = status()
+    u = at(st, "Levels")
+    assert text(u, st) == [" From Mixer in --", " From GP-150 in 100%", " From Tracker in --", ">To pHAT DAC out 100%",
+                           " To USB host out 100%", " To GP-150 out 80%", " To Tracker out --"]
+    assert [s.short for s in u.render(st).view.strips] == ["MIX", "GP", "TRA", "DAC", "USB", "GP", "TRA"]
+    assert u.screen.meters == "detail"
+    pick(u, st, "To GP-150 out")
+    assert u.screen.meters == "detail" and text(u, st) == ["GP-150", "Sound to it", "80%", "Push: mute"]
+    assert press(u, st, "ccw", "ccw") == [f"volume {GP} out 75", f"volume {GP} out 70"]
+    assert text(u, st)[2] == "70%"
+    assert press(u, st, *("cw",) * 9)[-1] == f"volume {GP} out 100"
+    assert press(u, st, "cw") == []          # it stops at the end, and sends nothing
+    assert press(u, st, "back") == [] and isinstance(u.screen, display.Levels)
+
+
+def test_levels_starts_on_what_one_hears():
+    st = status()
+    assert chosen(at(st, "Levels"), st) == "To pHAT DAC out"
+    st["devices"][3]["identity"] = "usb-codec"      # DAC only, on a sound card of the user's choice
+    u = at(st, "Levels")
+    assert chosen(u, st) == "To pHAT DAC out"
+    assert press(u, st, "push", "ccw") == ["output local-dac level 95"]
+    st["outputs"][0]["enabled"], st["devices"][3]["out"]["muted"] = False, True
+    assert press(u, st, "push") == ["output local-dac on", "mute usb-codec out off"]
+    st = in_host_mode(status())
+    assert chosen(at(st, "Levels"), st) == "To USB host out"
+    assert chosen(at({"devices": st["devices"][:1]}, "Levels"), {"devices": st["devices"][:1]}) == "From Mixer in"
+
+
+def test_a_muted_network_stream_can_be_unmuted_from_the_same_page():
+    st = status()
+    st["devices"].append({"identity": "network-rtp", "name": "Network RTP", "virtual": True, "out": {"channels": 2}})
+    st["outputs"][2]["enabled"] = True
+    u = at(st, "Levels", "To Network RTP out")
+    assert press(u, st, "push") == ["output network-rtp off"]
+    st["outputs"][2]["enabled"] = False
+    assert text(u, st)[2:] == ["MUTED", "Push: unmute"]
+    assert press(u, st, "push") == ["output network-rtp on"]
+    u = at(st, "Levels")
+    assert "Network RTP" not in " ".join(text(u, st))      # one that is off has no strip
+
+
+def test_in_host_mode_what_goes_to_the_host_has_a_level():
+    st = in_host_mode(status())
+    u = at(st, "Levels", "To USB host out")
+    assert press(u, st, "ccw") == ["output usb-host level 95"]
+    assert "pHAT DAC" not in " ".join(row.name for row in display.strips(u, st, 0.0, True))
+    st["outputs"][1]["enabled"] = False
+    assert [(p.title, p.fix) for p in health.problems(st)] == [("USB host is muted", ("strip", "usb-host", "out"))]
+    u = at(st, "Check", "USB host is muted", "Level")
+    assert press(u, st, "push") == ["output usb-host on"]
+    st["outputs"][1].update(enabled=True, level=0)
+    assert [p.title for p in health.problems(st)] == ["USB host is at 0%"]
+
+
+def test_loading_a_whole_setup_forgets_what_was_just_set():
+    st = status(presets=SCENES)
+    u = at(st, "Levels", "From GP-150 in")
+    press(u, st, "ccw")
+    assert text(u, st)[2] == "95%"
+    u.stack = [display.Scenes()]
+    assert press(u, st, "push", "push") == ["preset load 1"]
+    u.stack = [display.Level(GP, "in")]
+    assert text(u, st)[2] == "100%"                 # not the 95 % of the setup that was replaced
+    for command, replaces in (("host stage", True), ("engine hub", True), ("host save stage full", False),
+                              ("host preset stage 3", False), ("preset save 1", False), ("host saved", True)):
+        assert bool(display.REPLACES.match(command)) == replaces
+
+
+def test_a_press_mutes_and_a_muted_channel_says_so():
+    st = status()
+    u = at(st, "Levels", "From GP-150 in")
+    assert press(u, st, "push") == [f"mute {GP} in on"]
+    assert text(u, st)[2:] == ["MUTED", "Push: unmute"]
+    assert press(u, st, "push") == [f"mute {GP} in off"]
+
+
+def test_the_dac_is_unmuted_with_both_of_its_switches():
+    st = status()
+    u = at(st, "Levels", "To pHAT DAC out")
+    assert press(u, st, "ccw") == ["output local-dac level 95"]
+    assert press(u, st, "push") == ["output local-dac off"]
+    st["outputs"][0]["enabled"], st["devices"][3]["out"]["muted"] = False, True
+    u = at(st, "Levels", "To pHAT DAC out")
+    assert text(u, st)[2] == "MUTED"
+    assert press(u, st, "push") == ["output local-dac on", "mute local-dac out off"]
+
+
+def test_a_level_that_was_never_set_is_proposed_before_it_is_applied():
+    st = status()
+    u = at(st, "Levels", "From Mixer in")
+    assert text(u, st)[2:] == ["Not set yet", "Turn to set it", "Push: mute"]
+    assert press(u, st, "cw") == [] and text(u, st)[2:] == ["80%", "Push: set 80%"]
+    assert press(u, st, "ccw") == [] and text(u, st)[2] == "75%"
+    assert press(u, st, "push") == [f"volume {MIXER} in 75"]
+    assert press(u, st, "cw") == [f"volume {MIXER} in 80"]    # from then on it is live
+
+
+def test_a_device_with_no_level_of_its_own_can_only_be_muted():
+    st = status()
+    st["devices"][0]["in"].update(fixed_level=True, level=100)
+    u = at(st, "Levels", "From Mixer in")
+    assert text(u, st)[2] == "Level is fixed" and press(u, st, "cw", "ccw") == []
+    assert press(u, st, "push") == [f"mute {MIXER} in on"]
+
+
+def test_a_level_screen_survives_its_device():
+    st = status()
+    u = at(st, "Levels", "From Mixer in")
+    del st["devices"][0]
+    assert "Unplugged" in text(u, st) and press(u, st, "cw", "push") == []
+
+
+def test_strip_names_are_three_letters_and_do_not_repeat():
+    taken = []
+    for name in ("pHAT DAC", "Network RTP", "Guitar Rig", "Guitar Hero", "Guitar", "", "8-track"):
+        taken.append(display.short_name(name, taken))
+    assert taken == ["DAC", "RTP", "GUI", "GHE", "GU2", "?", "8TR"]
+
+
+# --- scenes -----------------------------------------------------------------------------------
+
+def test_scenes_are_eight_pads_with_the_loaded_one_marked():
+    st = status(presets=SCENES, active_scene={"slot": 3, "name": "Practice", "modified": True})
+    u = at(st, "Scenes")
+    view = u.render(st).view
+    assert view.saved == (True, False, True, False, False, False, False, False)
+    assert (view.cursor, view.active, view.title, view.note) == (2, 2, "Practice", "Loaded, then changed")
+    press(u, st, "ccw", "ccw")
+    assert text(u, st) == ["Live", "Push to load"]
     press(u, st, "cw")
-    assert press(u, st, "confirm", now=10.0) == [f"route {MIXER} {TRK} src=1 dst=1"]
-    assert text(u, st, 10.5)[2].startswith(">[x] Tracker")
-    on = status(routes=[{"src": MIXER, "dst": TRK}])
-    assert text(u, on, 11.0)[2].startswith(">[x] Tracker") and not u.overlay
-    assert press(u, on, "confirm", now=11.0) == [f"unroute {MIXER} {TRK} src=1"]
-    assert text(u, on, 11.1)[2].startswith(">[ ] Tracker")
-    assert text(u, on, 20.0)[2].startswith(">[x] Tracker")
+    assert text(u, st) == ["Scene 2", "Empty: push to save here"]
 
 
-def test_a_device_is_not_offered_to_itself_and_a_waiting_route_is_marked():
+def test_a_scene_loads_with_two_presses_and_is_replaced_only_after_a_question():
+    st = status(presets=SCENES)
+    u = at(st, "Scenes")
+    assert press(u, st, "push", "push") == ["preset load 1"] and u.message == "Live loaded"
+    assert isinstance(u.screen, display.Scenes)
+    press(u, st, "push", "cw", "push")
+    assert text(u, st)[0] == "Replace it?" and chosen(u, st) == "Cancel"
+    assert press(u, st, "push") == []
+    press(u, st, "push", "cw", "push")
+    assert press(u, st, "cw", "push") == ["preset save 1"]      # and it keeps its name
+
+
+def test_unsaved_changes_are_not_lost_without_a_word():
+    st = status(presets=SCENES, active_scene={"slot": 3, "name": "Practice", "modified": True})
+    u = at(st, "Scenes")
+    press(u, st, "push")
+    assert text(u, st)[1:3] == ["It has changed since", "it was loaded."] and chosen(u, st) == "Save"
+    assert pick(u, st, "Reload") == ["preset load 3"]
+    press(u, st, "ccw", "ccw", "push")
+    assert text(u, st)[1:3] == ["Loading it loses your", "unsaved changes."] and chosen(u, st) == "Load"
+
+
+def test_an_empty_slot_saves_with_two_presses():
+    st = status(presets=SCENES)
+    u = at(st, "Scenes")
+    press(u, st, "cw", "push")
+    assert chosen(u, st) == "Save" and press(u, st, "push") == ["preset save 2 Scene 2"]
+
+
+def test_without_a_status_no_scene_can_be_overwritten():
+    u = at({}, "Scenes")
+    assert text(u, {}) == ["Scenes", "Audio service off"]
+    assert press(u, {}, "push", "push", "cw", "push") == []
+    st = {k: v for k, v in status().items() if k != "presets"}
+    assert text(at(st, "Scenes"), st) == ["Scenes", "The scenes cannot be read"]
+    assert press(at(st, "Scenes"), st, "push", "push") == []
+
+
+# --- check ------------------------------------------------------------------------------------
+
+def test_check_names_the_problem_and_offers_to_fix_it():
+    st = status([route(MIXER, "local-dac")])
+    st["outputs"][0]["enabled"] = False
+    u = at(st, "Check")
+    assert text(u, st) == ["Check", ">pHAT DAC is muted", " Signals", " Devices"]
+    press(u, st, "push")
+    assert text(u, st)[:2] == ["pHAT DAC is muted", "Nothing plays on it."] and chosen(u, st) == "Level"
+    press(u, st, "push")
+    assert isinstance(u.screen, display.Level)
+    assert press(u, st, "push")[0] == "output local-dac on"
+    quiet = status([route(MIXER, "local-dac")])
+    assert text(at(quiet, "Check"), quiet)[1] == ">No problems"
+
+
+def test_with_a_warning_on_the_resting_screen_home_opens_on_check():
+    st = status([route(MIXER, "local-dac")])
+    st["devices"][0]["in"]["muted"] = True
     u = display.UI()
-    st = status(routes=[{"src": GP, "dst": TRK, "waiting": "starting"}])
-    press(u, st, "confirm", "cw", "confirm")
-    assert [r.rstrip() for r in text(u, st)[1:3]] == [">[~] Tracker", " More output pairs..."]
+    assert text(u, st)[3] == "! Mixer is muted"
+    press(u, st, "push")
+    assert chosen(u, st) == "Check"
+    press(u, st, "cw")
+    assert chosen(u, st) == "System"
 
 
-def test_pairs_of_a_multichannel_device_are_rows_of_their_own():
+def test_check_says_when_nothing_plays_on_the_dac():
+    st = status([route(MIXER, "usb-host", 1, 2)])
+    assert text(at(st, "Check"), st)[1] == ">Nothing to pHAT DAC"
+    assert text(display.UI(), st)[3] != "Nothing to pHAT DAC"      # it is no warning: the host may be all one wants
+
+
+def test_nothing_connected_leads_to_the_cables():
     st = status()
-    st["devices"][2]["in"]["channels"] = 8
-    u = display.UI()
-    press(u, st, "confirm")
-    names = [r.strip(">").strip() for r in text(u, st)[1:7]]
-    assert names == ["Mixer", "GP-150", "Tracker 1-2", "Tracker 3-4", "Tracker 5-6", "Tracker 7-8"]
-    press(u, st, "cw", "cw", "cw", "cw", "confirm")
-    assert press(u, st, "confirm") == [f"route {TRK} {GP} src=3 dst=1"]
+    u = at(st, "Check", "Nothing connected", "Connect")
+    assert isinstance(u.screen, display.AudioFrom)
 
 
-def test_a_long_list_scrolls_with_the_cursor():
+def test_signals_have_a_meter_each_and_open_the_details():
     st = status()
-    st["devices"][2]["in"]["channels"] = 30
-    u = display.UI()
-    press(u, st, "confirm", *("cw",) * 12)
-    rows = text(u, st)
-    assert len(rows) == 8 and sum(r.startswith(">") for r in rows) == 1 and rows[6].startswith(">")
-    assert u.render(st)[7].footer
+    u = at(st, "Check", "Signals")
+    u.levels = {"p0": 0.5}
+    assert text(u, st)[1] == ">From Mixer [-6]" and u.screen.meters == "detail"
+    press(u, st, "push")
+    assert text(u, st)[:3] == ["From Mixer", "Peak: -6 dB", "State: running"] and u.screen.meters == "detail"
+    del st["devices"][0]
+    assert text(u, st)[0] == "Unplugged"
 
 
-def test_scenes_load_and_confirm_before_overwriting_with_either_button():
-    st = status(presets=[{"slot": 2, "name": "Live", "saved": "x"}])
-    for button in ("push", "confirm"):
-        u = display.UI()
-        press(u, st, *("cw",) * 4, button, button)
-        assert press(u, st, button) == [] and u.message == "1 is empty"
-        press(u, st, "back", "cw", button)
-        assert press(u, st, button) == ["preset load 2"]
-        assert press(u, st, "cw", button) == []
-        assert text(u, st)[0].strip() == "Save scene?"
-        press(u, st, "back")
-        assert text(u, st)[0].strip() == "Scene 2"
-        assert press(u, st, button, button) == ["preset save 2"]
+def test_devices_lists_what_is_plugged_in_and_what_is_missing():
+    away = "usb-7777:0001-x"
+    st = status([route(away, "local-dac", waiting=f"{away} is not here")])
+    u = at(st, "Check", "Devices")
+    u.hardware = {"devices": [{"identity": "usb-keys", "card": "Keys", "name": "Keys", "midi": True}]}
+    assert text(u, st)[1:] == [">Keys [on]", " Mixer [on]", " GP-150 [on]", " Tracker [on]", " pHAT DAC [on]",
+                               " USB host [on]", " USB 0001 [unplugged]"]
+    pick(u, st, "USB 0001")
+    assert "It is unplugged" in " ".join(text(u, st))
+    press(u, st, "back")
+    pick(u, st, "USB host")
+    assert isinstance(u.screen, display.USBInfo)
 
 
-def test_device_mutes_and_levels():
-    u, st = display.UI(), status()
-    press(u, st, "cw", "cw", "confirm", "cw", "confirm")   # Devices -> GP-150
-    assert text(u, st)[0].strip() == "GP-150"
-    assert [r.strip(">").strip() for r in text(u, st)[1:5]] == ["In  mute off", "In  lvl 100%", "Out mute off",
-                                                                "Out lvl 80%"]
-    assert press(u, st, "ccw", "ccw", "confirm", now=1.0) == [f"mute {GP} in on"]
-    assert text(u, st, 1.1)[1].startswith(">In  mute on")
-    # a level: CONFIRM starts the edit, turning changes it, nothing is sent until it is set
-    assert press(u, st, "cw", "confirm") == []
-    assert text(u, st)[0].strip() == "Level" and ">In  lvl [100%]" in text(u, st)[2]
-    assert press(u, st, "ccw", "ccw", "ccw") == [] and ">In  lvl [85%]" in text(u, st)[2]
-    assert press(u, st, "cw", "cw", "cw", "cw", "cw", "cw", "cw") == []
-    assert ">In  lvl [100%]" in text(u, st)[2]   # it stops at 100
-    assert press(u, st, "ccw", "push", now=2.0) == [f"volume {GP} in 95"]
-    assert text(u, st, 2.1)[2].startswith(">In  lvl 95%")
-    # BACK drops an edit
-    press(u, st, "cw", "cw", "confirm", "ccw")
-    assert press(u, st, "back") == [] and text(u, st)[0].strip() == "GP-150"
+# --- system ----------------------------------------------------------------------------------
+
+def test_every_setting_steps_to_its_next_value_and_wraps():
+    u, st = at(status(), "System", "Display"), status()
+    assert text(u, st)[1:] == [">Sleep [1 min]", " Screensaver [30 s]", " Saver shows [name]", " Brightness [50%]",
+                               " Upside down [off]", " Knob reversed [off]"]
+    assert press(u, st, "push") == ["ui idle_s 120"]
+    u.prefs.update(idle_s=600.0, saver_s=300, saver_style="status", contrast=0xFF, flip=True)
+    assert press(u, st, "push") == ["ui idle_s 0"]
+    assert press(u, st, "cw", "push", "cw", "push", "cw", "push", "cw", "push", "cw", "push") == [
+        "ui saver_s 0", "ui saver_style bounce", "ui contrast 26", "ui flip false", "ui invert_encoder true"]
 
 
-def midi_status(routes=None):
-    ports = [{"identity": "usb-keys", "port": 0, "name": "Keys", "in": True, "out": False},
-             {"identity": TRK, "port": 0, "name": "Tracker", "in": True, "out": True},
-             {"identity": "usb-synth", "port": 0, "name": "Synth", "in": True, "out": True},
-             {"identity": "usb-synth", "port": 1, "name": "Synth", "in": True, "out": True}]
-    return status(midi_ports=ports, **({"midi_routes": routes} if routes else {}))
-
-
-def test_midi_routes_pick_a_source_then_toggle_its_destinations():
-    u, st = display.UI(), midi_status()
-    press(u, st, "cw", "cw", "cw", "confirm")
-    assert text(u, st)[0].strip() == "MIDI from..."
-    assert [r.rstrip() for r in text(u, st)[1:5]] == [">Keys", " Tracker", " Synth 1", " Synth 2"]
-    press(u, st, "confirm")
-    assert [r.rstrip() for r in text(u, st)[1:4]] == [">[ ] Tracker", " [ ] Synth 1", " [ ] Synth 2"]
-    assert press(u, st, "confirm", now=5.0) == [f"midiroute usb-keys/0 {TRK}/0"]
-    assert text(u, st, 5.5)[1].startswith(">[x] Tracker")
-    on = midi_status(routes=[{"src": "usb-keys/0", "dst": f"{TRK}/0"}])
-    assert text(u, on, 6.0)[1].startswith(">[x] Tracker") and not u.overlay
-    assert press(u, on, "confirm", now=6.0) == [f"midiunroute usb-keys/0 {TRK}/0"]
-    waiting = midi_status(routes=[{"src": "usb-keys/0", "dst": f"{TRK}/0", "waiting": "not here"}])
-    assert text(u, waiting, 30.0)[1].startswith(">[~] Tracker")
-
-
-def test_a_device_is_not_offered_its_own_midi_ports():
-    u, st = display.UI(), midi_status()
-    press(u, st, "cw", "cw", "cw", "confirm", "cw", "cw", "confirm")
-    assert [r.strip(">").strip() for r in text(u, st)[1:3]] == ["[ ] Tracker", ""]
-    assert press(u, st, "push", now=1.0) == [f"midiroute usb-synth/0 {TRK}/0"]
-
-
-def test_the_midi_screen_with_no_ports_is_empty_and_the_commands_are_the_services():
-    u = display.UI()
-    press(u, {}, "cw", "cw", "cw", "confirm")
-    assert text(u, {})[1].strip() == "(nothing here)"
-    st, state = midi_status(), {}
-    for events in (("cw", "cw", "cw", "confirm", "confirm", "confirm"),):
-        (sent,) = press(display.UI(), st, *events)
-        cmd = midi.parse_command(sent)
-        state, _ = midi.apply_command(state, cmd)
-    assert state["midi_routes"] == [{"src": "usb-keys/0", "dst": f"{TRK}/0"}]
-    gone = midi_status()
-    gone["midi_ports"] = [p for p in gone["midi_ports"] if p["identity"] != TRK]
-    v = display.UI()
-    press(v, st, "cw", "cw", "cw", "confirm", "confirm")
-    assert text(v, gone)[1].strip() == ">[ ] Synth 1"
-
-
-def test_a_local_dac_has_a_mute_and_no_level():
+def test_a_network_stream_is_switched_and_has_a_level_only_when_it_is_on():
     st = status()
-    st["devices"].append({"identity": "local-dac", "card": "sndrpihifiberry", "name": "pHAT DAC", "local": True,
-                          "out": {"channels": 2, "muted": False, "fixed_level": True}})
-    u = display.UI()
-    press(u, st, "cw", "cw", "confirm", "cw", "cw", "cw", "confirm")   # Devices -> pHAT DAC
-    assert text(u, st)[0].strip() == "pHAT DAC"
-    assert [r.strip(">").strip() for r in text(u, st)[1:4]] == ["Out mute off", "", ""]
-    assert press(u, st, "confirm", now=1.0) == ["mute local-dac out on"]
-    press(u, st, "back", "back", "ccw", "ccw", "confirm", "confirm")
-    assert [r.strip(">").strip() for r in text(u, st)[1:4]] == ["[ ] GP-150", "[ ] Tracker", "[ ] pHAT DAC"]
+    u = at(st, "System", "Network", "Network RTP")
+    assert text(u, st) == ["Network RTP", ">Send [off]", " Details"]
+    assert press(u, st, "push") == ["output network-rtp on"]
+    assert text(u, st)[1:] == [">Send [on]", " Level [80%]", " Details"]
+    st["outputs"][2].update(enabled=True, state="sending")
+    st["devices"].append({"identity": "network-rtp", "name": "Network RTP", "virtual": True, "out": {"channels": 2}})
+    pick(u, st, "Level")
+    assert press(u, st, "cw") == ["output network-rtp level 85"]
 
 
-def test_a_level_edit_starts_at_a_default_when_the_device_has_none():
-    u, st = display.UI(), status()
-    press(u, st, "cw", "cw", "confirm", "confirm")   # Devices -> Mixer
-    assert [r.strip(">").strip() for r in text(u, st)[1:3]] == ["In  mute off", "In  lvl --"]
-    press(u, st, "cw", "confirm")
-    assert ">In  lvl [80%]" in text(u, st)[2]
-
-
-def test_a_device_that_leaves_does_not_break_the_screen():
-    u, st = display.UI(), status()
-    press(u, st, "cw", "cw", "confirm", "cw", "confirm")
-    gone = status()
-    gone["devices"] = [d for d in gone["devices"] if d["identity"] != GP]
-    assert text(u, gone)[0].strip() == "(gone)" and text(u, gone)[1].strip() == "(nothing here)"
-    assert press(u, gone, "confirm", "cw") == []
-    none = display.UI()
-    press(none, {"devices": []}, "confirm")
-    assert text(none, {})[1].strip() == "(nothing here)"
-
-
-def test_waiting_devices_are_marked():
+def test_audio_mode_asks_first():
     st = status()
-    st["devices"][2]["in"]["blocked"] = "USB full-speed budget: needs 900 B"
+    u = at(st, "System", "Audio mode")
+    assert chosen(u, st) == "All outputs" and press(u, st, "push") == []
+    assert isinstance(u.screen, display.EngineModes)
+    pick(u, st, "DAC only")
+    assert chosen(u, st) == "Cancel" and pick(u, st, "Change") == ["engine standalone"]
+
+
+def test_usb_latency_is_sent_and_then_offers_the_restart_that_applies_it():
+    st = status(usb_latency={"selected": "normal", "pending": False})
+    u = at(st, "System", "USB host", "Latency")
+    assert press(u, st, "push") == []             # already normal
+    assert press(u, st, "cw", "push") == ["usb latency low"]
+    assert text(u, st)[0] == "Restart now?" and chosen(u, st) == "Later"
+    assert press(u, st, "push") == []
+    st["usb_latency"] = {"selected": "low", "pending": True}
+    press(u, st, "back")
+    assert "Latency [low *]" in " ".join(text(u, st))
+    pick(u, st, "Latency", "Low")                 # still pending: it offers the restart again
+    assert pick(u, st, "Restart") == ["system reboot"]
+
+
+def host_status():
+    return status(presets=SCENES, host_profiles=["stage", "studio"], host_profile="stage",
+                  host_profile_selection="stage", host_profile_details={
+                      "default": {"origin": "configuration", "kind": "reservations"},
+                      "stage": {"origin": "user", "kind": "snapshot", "readiness": {"state": "partial", "issues": [
+                          {"message": "Missing: Mixer"}]}},
+                      "studio": {"origin": "factory", "kind": "preset", "preset": 7, "preset_available": False}})
+
+
+def test_host_setups_are_used_saved_linked_and_deleted():
+    st = host_status()
+    u = at(st, "System", "USB host", "Setups")
+    assert text(u, st) == ["Host setups", " default", ">stage [in use]", " studio", " Save as new"]
+    press(u, st, "push")
+    assert [i.label for i in u.render(st).view.items] == ["Use it", "Details", "Link to a scene", "Save over it",
+                                                          "Delete it"]
+    assert pick(u, st, "Use it", "Use") == ["host stage"]
+    assert pick(u, st, "Delete it", "Cancel") == []
+    assert pick(u, st, "Delete it", "Delete") == ["host delete stage"]
+    # "stage" holds a whole setup, which any of these deletes.
+    pick(u, st, "Link to a scene", "3 Practice")
+    assert text(u, st)[1:4] == ["stage", "will load scene 3.", "Its setup is deleted."]
+    assert pick(u, st, "Link") == ["host preset stage 3"]
+    pick(u, st, "No scene")
+    assert "Its setup is deleted." in text(u, st)
+    assert pick(u, st, "Unlink") == ["host preset stage none"]
+    press(u, st, "back")
+    pick(u, st, "Save over it", "Channel plan only")
+    assert text(u, st)[1:3] == ["stage", "loses everything but the channel plan"]
+    assert pick(u, st, "Save") == ["host save stage"]
+    pick(u, st, "Everything")
+    assert text(u, st)[1:3] == ["stage", "gets what is set up now"]
+    assert pick(u, st, "Save") == ["host save stage full"]
+    st["host_profile_details"]["stage"]["kind"] = "preset"
+    pick(u, st, "Everything")
+    assert "and loads no scene" in text(u, st)
+    press(u, st, "back", "back")
+    pick(u, st, "Details")
+    assert "Missing: Mixer" in text(u, st) and "State: incomplete" in text(u, st)
+
+
+def test_a_new_host_setup_needs_no_typing_and_a_broken_one_is_refused():
+    st = host_status()
+    st["host_profiles"].append("host-1")
+    u = at(st, "System", "USB host", "Setups")
+    assert pick(u, st, "Save as new", "Everything") == ["host save host-2 new full"]
+    pick(u, st, "studio")
+    assert [i.label for i in u.render(st).view.items] == ["Use it", "Details", "Link to a scene"]   # not the user's
+    assert pick(u, st, "Use it") == [] and (u.message, u.message_kind) == ("Its scene is empty", "error")
+
+
+HOST_MAP = {"inputs": [{"first": 1, "last": 2, "state": "reserved", "ends": []},
+                       {"first": 3, "last": 4, "state": "routed", "ends": [
+                           {"name": "Tracker", "first": 7, "last": 8, "present": True},
+                           {"name": "Synth", "first": 1, "last": 2, "present": False}]}],
+            "outputs": [{"first": 1, "last": 2, "state": "routed", "ends": [{"name": "pHAT DAC"}]}],
+            "midi": {"parked": ["GP-150"], "cables": [{"cable": 1, "state": "control"},
+                                                      {"cable": 2, "state": "device", "name": "Synth",
+                                                       "present": False},
+                                                      {"cable": 3, "last": 8, "state": "free"}]}}
+
+
+def test_the_host_map_says_what_is_behind_each_channel():
+    midi_rows = [("MIDI 1", "remote control"), ("MIDI 2", "Synth (unplugged)"), ("MIDI 3-8", "free"),
+                 ("No cable for", "GP-150")]
+    assert display.host_map_rows({"host_map": HOST_MAP}) == [
+        ("In 1-2", "reserved"), ("In 3-4", "Tracker 7-8 + Synth 1-2 (unplugged)"), ("Out 1-2", "pHAT DAC"), *midi_rows]
+    assert display.host_map_rows({"host_map": HOST_MAP}, {}, "midi") == midi_rows
+    away = {"identity": "usb-1111:2222-SERIAL", "name": "usb-1111:2222-SERIAL", "present": False}
+    row = {"first": 1, "last": 2, "state": "routed", "ends": [away]}
+    assert display.host_map_rows({"host_map": {"inputs": [row]}}) == [("In 1-2", "USB 2222 (unplugged)")]
+    st = status(host_map=HOST_MAP)
+    assert text(at(st, "System", "USB host", "Channels"), st)[1] == "In 1-2: reserved"
+    assert text(at(st, "MIDI", "USB host"), st)[0] == "Host MIDI"
+    assert "audio service is off" in " ".join(text(at({}, "System", "USB host", "Channels"), {}))
+
+
+def test_diagnostics_tell_the_session_and_its_events():
+    st = status(profile_readiness={"state": "partial", "issues": [{"message": "Missing: GP-150"}]}, version="9.9",
+                session={"started": "2026-11-03 12:00:00", "monitor_available": True, "counters": {"xruns": 3},
+                         "events": [{"id": 1, "time": "2026-11-03 12:01:00", "severity": "warning",
+                                     "detail": "USB host disconnected", "count": 1}]})
+    assert text(at(st, "System", "Diagnostics", "Setup check"), st)[2:] == ["State: incomplete", "Missing: GP-150"]
+    assert "Dropouts: 3" in text(at(st, "System", "Diagnostics", "Since start"), st)
+    assert "Version: 9.9" in text(at(st, "System", "Diagnostics", "Machine"), st)
+    u = at(st, "System", "Diagnostics", "Event log")
+    assert text(u, st)[1] == ">USB host disconnected [12:01]"
+    press(u, st, "push")
+    assert "Times: 1" in text(u, st)
+    st["session"]["events"] = []
+    assert text(u, st)[1] == "It is no longer kept."
+
+
+def test_the_cable_address_is_used_when_there_is_no_wifi():
+    st, u = status(), at(status(), "System")
+    u.hardware = {"wifi": {"state": "down"}, "wired": {"ip": "192.0.2.7"}}
+    assert text(u, st)[1] == ">Network [192.0.2.7]"
+    pick(u, st, "Network", "WiFi")
+    assert "By cable: 192.0.2.7" in text(u, st)
+
+
+# --- power ------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("label, action", [("Shut down", "poweroff"), ("Restart", "reboot")])
+def test_power_starts_on_cancel_and_then_takes_no_more_orders(label, action):
+    st = status()
+    u = at(st, "Power", label)
+    assert chosen(u, st) == "Cancel" and "The host loses its sound." in text(u, st)
+    assert press(u, st, "push") == [] and isinstance(u.screen, display.Power)
+    assert pick(u, st, label, label) == [f"system {action}"]
+    assert press(u, st, "push", "cw", "back", "confirm") == [] and isinstance(u.screen, display.PowerWait)
+
+
+def test_a_failed_shutdown_can_be_left_with_back_only():
+    st = status()
+    u = at(st, "Power")
+    pick(u, st, "Shut down", "Shut down")
+    u.say("Permission denied", "error")
+    press(u, st, "push", "cw")
+    assert u.message == "Permission denied" and isinstance(u.screen, display.PowerWait)
+    press(u, st, "back")
+    assert not u.message and isinstance(u.screen, display.Power)
+
+
+# --- messages, names that scroll, the screensaver ---------------------------------------------
+
+def test_the_first_touch_after_an_error_only_closes_it():
+    st = status()
+    u = at(st, "Audio", "Mixer")
+    u.say("The service said no", "error")
+    assert press(u, st, "push") == [] and u.message    # not drawn yet, so nobody has read it
+    assert text(u, st)[-1] == "(error) The service said no"
+    assert press(u, st, "push") == [] and not u.message
+    assert press(u, st, "push") == [f"route {MIXER} local-dac src=1 dst=1"]
+
+
+def test_a_message_covers_a_notice_and_expires():
+    st = status()
+    u = at(st, "Audio")
+    u.notification = views.Toast("Keys", "Connected", "plug")
+    assert text(u, st)[-2:] == ["(plug) Keys", "Connected"]
+    u.say("Live loaded")
+    u.message_until = 2.0
+    assert u.render(st, 1.0).toast.title == "Live loaded" and u.render(st, 2.0).toast.title == "Keys"
+
+
+def test_the_hourglass_waits_for_a_slow_command():
     u = display.UI()
-    press(u, st, "cw", "cw", "confirm")
-    assert [r.strip(">").strip() for r in text(u, st)[1:4]] == ["Mixer", "GP-150", "~ Tracker"]
+    u.busy_since = 10.0
+    assert not u.render({}, 10.1).busy and u.render({}, 10.0 + display.BUSY_S).busy
+
+
+def test_only_a_name_that_does_not_fit_makes_the_display_draw_again():
+    st = status()
+    u = at(st, "Audio")
+    assert u.render(st, 1.0) == u.render(st, 9.0)
+    st["devices"][0]["name"] = "A mixer with a very long name"
+    u.render(st, 10.0)
+    first = u.render(st, 10.0)
+    assert first.tick == 0 or first != u.render(st, 14.0)
+    press(u, st, "cw", now=20.0)
+    press(u, st, "ccw", now=21.0)
+    assert u.render(st, 21.0).tick == 0 and u.render(st, 25.0).tick > 0     # from the start after each touch
+
+
+def test_the_screensaver_moves_all_over_and_shows_what_was_chosen():
+    st = status(presets=SCENES, active_scene=SCENES[1], session={"counters": {"xruns": 2}})
+    hardware = {"machine": {"cpu_pct": 25, "memory_pct": 50, "temperature": 42}}
+    frames = [display.saver("status", n * display.SAVER_STEP_S, None, st, hardware, {"_rate": 48000})
+              for n in range(40)]
+    assert len({(f.view.x, f.view.y) for f in frames}) > 20
+    lines = {line for frame in frames for line in views.plain(frame)}
+    assert {"Practice", "CPU: 25%", "Sample rate: 48 kHz", "Dropouts: 2", "Inputs: 4"} <= lines
+    clock = display.saver("clock", 0, time.strptime("09:05", "%H:%M"), st).view
+    assert clock.title == "09:05" and clock.big and clock.rows == (("Practice", None),)
+    assert display.saver("bounce", 0).view.title == "rpi-audio"
+
+
+# --- reading the status -----------------------------------------------------------------------
+
+@pytest.mark.parametrize("state, extra, word", [
+    ("not attached", {}, "OFF"), ("suspended", {}, "SUSP"), ("addressed", {}, "WAIT"), ("configured", {}, "IDLE"),
+    ("configured", {"host_playback_rate": 44100, "feeder": "silence"}, "SIL"),
+    ("configured", {"host_playback_rate": 44100, "feeder": "jack", "jack_ready": True}, "LIVE"),
+    ("unknown", {}, "?"), ("unknown", {"midi": {"host_connected": True}}, "IDLE"),
+    ("configured", {"standalone": {"rate": 48000}}, "LOC")])
+def test_the_host_state_uses_the_connection_and_the_stream(state, extra, word):
+    assert display.bridge_state(extra, {"usb_state": state}) == word and word in display.HOST_STATES
+
+
+def test_inventory_counts_a_physical_device_once():
+    hardware = {"devices": [{"identity": "card:GP150", "card": "GP150", "name": "GP150", "midi": True},
+                            {"identity": "usb-keys", "card": "Keys", "name": "Keys", "midi": True}],
+                "assignments": {"names": {"usb-keys": {"name": "Piano"}}}}
+    st = status(midi_ports=[{"identity": "usb-other", "port": 0, "in": True}])
+    names = [display.device_label(d) for d in display.inventory(st, hardware)]
+    assert names == ["GP-150", "Piano", "Mixer", "Tracker", "pHAT DAC"]
+    assert display.device_mode(display.inventory(st, hardware)[0]) == "Audio + MIDI"
+
+
+def test_problems_put_what_stops_the_sound_first():
+    st = status([route(MIXER, "usb-host"), route(GP, TRK)], host_playback_rate=0)
+    st["devices"][0]["in"]["level"] = 0
+    st["devices"][2]["out"]["blocked"] = "USB full-speed budget: needs 192 B"
+    found = health.problems(st, {"usb_state": "configured"})
+    assert [(p.title, p.blocking) for p in found] == [
+        ("Mixer is at 0%", True), ("Tracker: USB port full", True), ("Host audio off", False),
+        ("Nothing to pHAT DAC", False)]
+    st["devices"][1]["out"]["muted"] = True      # nothing is connected to it: no problem
+    assert health.problems(st, {"usb_state": "configured"}) == found
+    assert [p.title for p in health.problems({})] == ["Audio service off"]
 
 
 def test_every_command_is_one_the_service_accepts():
-    """The display speaks the service's own grammar: each command parses and applies to a state."""
-    saved = status(presets=[{"slot": 1, "name": "A", "saved": "x"}], routes=[{"src": MIXER, "dst": TRK}])
-    scenarios = [(status(), ("confirm", "confirm", "cw", "confirm")),                  # route
-                 (saved, ("confirm", "confirm", "cw", "confirm")),                     # unroute
-                 (saved, (*("cw",) * 4, "confirm", "confirm", "confirm")),  # preset load
-                 (saved, (*("cw",) * 4, "confirm", "confirm", "cw", "push", "confirm")),  # preset save
-                 (saved, ("cw", "cw", "confirm", "cw", "confirm", "confirm")),               # mute
-                 (saved, ("cw", "cw", "confirm", "cw", "confirm", "cw", "confirm", "cw", "push"))]   # a level
-    state, verbs = {}, []
-    for st, events in scenarios:
-        sent = press(display.UI(), st, *events)
-        assert len(sent) == 1, (events, sent)
-        cmd = midi.parse_command(sent[0])
-        verbs.append(cmd.verb)
-        if cmd.verb != "preset":
-            state, _ = midi.apply_command(state, cmd)
-    assert verbs == ["route", "unroute", "preset", "preset", "mute", "volume"]
-    assert state["mute"]["in"] == ["usb-gp150"] and state["volume"]["in"] == {"usb-gp150": 100}
-    assert routing.from_state(state) == []   # the route was added and then removed
-
-
-def test_settings_rows_step_to_the_next_value_and_wrap():
-    u, st = display.UI({"idle_s": 600, "saver_s": 30, "saver_style": "clock", "contrast": 0xFF, "flip": True}), status()
-    press(u, st, *("cw",) * 7, "confirm")   # Home -> Settings
-    assert u.screen.title == "Settings"
-    rows = display.plain(u.render(st))
-    assert rows[1].strip() == ">Sleep   10 min" and "Saver   30 s" in rows[2] and "Style   clock" in rows[3]
-    assert "Bright  100%" in rows[4] and "Flip    on" in rows[5] and "Encoder normal" in rows[6]
-    sent = []
-    for _ in range(6):
-        sent += u.handle("confirm", st)
-        u.handle("cw", st)
-    assert sent == ["ui idle_s 0", "ui saver_s 60", "ui saver_style status", "ui contrast 26", "ui flip false",
-                    "ui invert_encoder true"]
-
-
-def test_settings_follow_the_prefs_and_back_returns_home():
-    u, st = display.UI(), status()
-    press(u, st, *("cw",) * 7, "confirm")
-    assert "Sleep   1 min" in display.plain(u.render(st))[1]
-    u.prefs["idle_s"] = 0
-    assert "Sleep   never" in display.plain(u.render(st))[1]
-    assert u.handle("back", st) == [] and u.screen.title == "rpi-audio"
-
-
-def test_the_screensaver_moves_and_stays_on_the_screen():
-    import time
-    wall = time.strptime("2026-11-02 09:05", "%Y-%m-%d %H:%M")
-    seen = set()
-    for step in range(200):
-        rows = display.saver_rows("bounce", step * display.SAVER_STEP_S)
-        assert len(rows) == display.ROWS and all(len(r.text) == display.COLS for r in rows)
-        lit = [(y, r.text.index("rpi-audio")) for y, r in enumerate(rows) if "rpi-audio" in r.text]
-        assert len(lit) == 1 and sum(bool(r.text.strip()) for r in rows) == 1
-        seen.add(lit[0])
-    assert len(seen) > 20
-    rows = display.saver_rows("clock", 0.0, wall)
-    assert [r.text.strip() for r in rows if r.text.strip()] == ["09:05"]
-
-
-def test_footer_counts_physical_devices_once_and_stays_visible_with_a_message():
-    st = midi_status()
-    u = display.UI()
-    u.hardware = {"wifi": {"state": "up", "signal": 84}, "usb_state": "configured",
-                  "devices": [{"identity": "card:KEYS", "card": "KEYS", "midi": True},
-                              {"identity": "local-dac", "local": True, "out": {"channels": 2}}]}
-    # Physical MIDI-only card, local DAC and three audio devices; MIDI ports do not add duplicates.
-    assert u.render(st)[-1].footer == ("84%", "5", "IDLE")
-    u.message = "working..."
-    rows = u.render(st)
-    assert rows[-2].text.strip() == "working..." and rows[-1].footer == ("84%", "5", "IDLE")
-
-
-@pytest.mark.parametrize("state,extra,label", [
-    ("not attached", {}, "OFF"), ("configured", {}, "IDLE"), ("suspended", {}, "SUSP"),
-    ("addressed", {}, "WAIT"), ("unknown", {}, "?"),
-    ("configured", {"host_capture_rate": 44100, "host_playback_rate": 44100}, "WAIT"),
-    ("configured", {"host_capture_rate": 44100, "host_playback_rate": 44100,
-                    "jack_ready": True, "feeder": "jack"}, "LIVE"),
-    ("configured", {"host_playback_rate": 44100, "feeder": "silence"}, "SIL"),
-    ("configured", {"standalone": {"card": "DAC"}, "jack_ready": True, "feeder": "jack"}, "LOC"),
-])
-def test_bridge_indicator_uses_connection_and_stream_state(state, extra, label):
-    assert display.bridge_state(extra, {"usb_state": state}) == label
-
-
-def test_connections_lists_idle_audio_midi_and_local_devices_and_handles_unplugging():
-    u = display.UI()
-    u.hardware = {"devices": [{"identity": "card:CODEC", "card": "CODEC", "name": "Mixer",
-                               "in": {"channels": 2}, "out": {"channels": 2}, "midi": True},
-                              {"identity": "card:KEYS", "card": "KEYS", "name": "Keys", "midi": True},
-                              {"identity": "card:DAC", "card": "sndrpihifiberry", "name": "pHAT DAC",
-                               "local": True, "out": {"channels": 2}}]}
-    press(u, {}, *("cw",) * 5, "confirm")
-    assert u.screen.title == "Connections"
-    assert [r.text.strip("> ") for r in u.render({})[3:6]] == ["A+M Mixer", "MID Keys", "LOC pHAT DAC"]
-    press(u, {}, "cw", "cw", "confirm")
-    assert text(u, {})[0].strip() == "Mixer"
-    assert "Audio + MIDI" in text(u, {})[1] and "In: 2 ch" in text(u, {})[4]
-    # The routing identity changes when audio starts; the physical card keeps the detail screen stable.
-    st = {"devices": [{"identity": "usb-mixer", "card": "CODEC", "name": "Live Mixer",
-                       "in": {"channels": 2, "running": True, "rate": 48000}}]}
-    assert text(u, st)[0].strip() == "Live Mixer" and "Bridged" in text(u, st)[3]
-    u.hardware = {"devices": []}
-    assert text(u, {})[0].strip() == "(disconnected)"
-
-
-def test_a_message_does_not_hide_the_selected_item_or_the_connection_bar():
-    u, st = display.UI(), status()
-    press(u, st, *("cw",) * 4, "confirm", *("cw",) * 7, "confirm", "confirm")
-    rows = u.render(st)
-    assert rows[1].selected and rows[1].text.startswith(">Load")
-    assert rows[6].text.strip() == "8 is empty" and rows[7].footer
-
-
-def test_overview_startup_menu_navigation_and_real_meter_values():
-    interface = display.UI(overview=True)
-    st = status(host_playback_rate=44100, host_capture_rate=44100, jack_ready=True, feeder="jack")
-    st["devices"][1]["in"].update(start=3, running=True)
-    interface.hardware = {"usb_state": "configured"}
-    interface.levels = {"in": 0.25, "out": None}
-    rows = interface.render(st)
-    assert rows[0].text.strip() == "Overview"
-    assert rows[1].text.strip() == "USB bridge" and "44.1k" in rows[2].text
-    assert rows[-1].footer[-1] == 'LIVE'
-    assert "Routes 1" in rows[3].text and rows[4].meter[2] == "-12" and rows[5].meter[2] == "--"
-    assert rows[7].footer
-    press(interface, st, "push")
-    assert interface.screen.title == "rpi-audio"
-    press(interface, st, "cw", "confirm", "back", "back")
-    assert interface.screen.title == "Overview"
-    press(interface, st, "back")
-    assert len(interface.stack) == 1
-
-
-def test_channel_and_midi_mapping_show_allocated_ranges_and_saved_assignments():
-    interface = display.UI()
-    st = status()
-    st["devices"][1]["in"].update(start=3, slots=6)
-    st["devices"][1]["out"].update(start=9, channels=4)
-    st["midi"] = {"endpoints": [{"endpoint": GP + "/0", "port": 2}]}
-    screen = display.DeviceInfo(GP)
-    details = screen.details(interface, st)
-    assert "USB IN: 3-8" in details and "USB OUT: 9-12" in details
-    assert "MIDI p1: cable 2" in details
-    # An idle device shows saved allocations explicitly, rather than claiming they are active.
-    interface.hardware = {"devices": [{"identity": GP, "card": "GP150", "in": {"channels": 2}, "midi": True}],
-                          "assignments": {"in": {GP: 3}, "in_channels": {GP: 6}, "midi": {GP + "/0": 2}}}
-    details = screen.details(interface, {})
-    assert "IN saved: 3-8" in details and "MIDI p1 saved: 2" in details
-    assert "USB map: standalone" in screen.details(interface, {"standalone": {"card": "DAC"}})
-
-
-def test_output_switches_details_and_engine_confirmation():
-    output = {'identity': 'network-rtp', 'name': 'Network RTP', 'state': 'disabled', 'enabled': False,
-              'protocol': 'RTP/PCM', 'channels': 2, 'address': '239.69.1.1', 'port': 5004,
-              'http_port': 8080, 'sdp': '/run/rpi-audio/network-rtp.sdp'}
-    st = status(engine_mode='hub', outputs=[output])
-    u = display.UI()
-    u.hardware = {'wifi': {'ip': '192.168.2.229'}}
-    press(u, st, 'cw', 'push', 'push')
-    assert press(u, st, 'push') == ['output network-rtp on']
-    assert 'Enabled: on' in text(u, st)[1]
-    press(u, st, 'cw', 'cw', 'push')
-    assert '/network-rtp.sdp' in u.screen.details(u, st)
-    press(u, st, 'back', 'back', 'cw', 'push', 'cw', 'push')
-    assert text(u, st)[0].strip() == 'Restart audio?'
-    assert press(u, st, 'back') == []
-    assert press(u, st, 'push', 'push') == ['engine host']
-
-
-def test_one_source_can_select_multiple_outputs_and_specific_usb_pairs():
-    st = status()
-    st['devices'][0]['in']['start'] = 5
-    st['devices'] += [{'identity': 'usb-host', 'name': 'USB host', 'virtual': True, 'out': {'channels': 26}},
-                      {'identity': 'network-rtp', 'name': 'Network RTP', 'virtual': True, 'out': {'channels': 2}}]
-    u = display.UI()
-    press(u, st, 'push', 'push')
-    assert press(u, st, 'push') == [f'route {MIXER} {GP} src=1 dst=1']
-    press(u, st, 'cw', 'cw')
-    assert press(u, st, 'push') == [f'route {MIXER} usb-host src=1 dst=3']
-    press(u, st, 'cw')
-    assert press(u, st, 'push') == [f'route {MIXER} network-rtp src=1 dst=1']
-    press(u, st, 'cw', 'push')
-    assert u.screen.title == 'Output pairs'
-    # Pair choices include all 13 host pairs; loopback to the source is excluded.
-    rows = u.screen.items(u, st, 0)
-    assert len([r for r in rows if r[1][0][1] == 'usb-host']) == 13
-
-
-def test_hub_details_show_explicit_usb_routes_instead_of_old_reservations():
-    routes = [{'src': GP, 'dst': 'usb-host', 'dst_pair': 4},
-              {'src': 'usb-host', 'dst': GP, 'src_pair': 2, 'waiting': 'not here'}]
-    st = status(hub={'card': 'DAC'}, routes=routes)
-    st['devices'][1]['in'].update(start=None, running=True)
-    details = display.DeviceInfo(GP).details(display.UI(), st)
-    assert 'State: Bridged' in details and 'To USB: 7-8' in details and 'From USB: 3-4 ~' in details
-    assert not any('unassigned' in line for line in details if 'USB' in line)
-
-
-def test_host_row_lists_profiles_and_confirms_a_change():
-    st = status(outputs=[], host_profile=None, host_profiles=['akai-force', 'generic'])
-    u = display.UI()
-    press(u, st, 'cw', 'push', 'cw', 'push')
-    assert text(u, st)[0].strip() == 'Host profiles'
-    assert [(r.label, r.badge) for r in u.render(st)[1:4]] == [
-        ('default', 'R*'), ('akai-force', 'R'), ('generic', 'R')]
-    press(u, st, 'cw', 'push')
-    assert press(u, st, 'push') == []
-    assert text(u, st)[0].strip() == 'Use host profile?'
-    assert press(u, st, 'push') == ['host akai-force']
-
-
-def test_oled_can_save_both_host_types_without_typing_a_name():
-    st = status(host_profiles=['host-1', 'generic'])
-    for full, command in ((False, 'host save host-2 new'), (True, 'host save host-2 new full')):
-        u = display.UI()
-        u.stack = [display.HostProfiles()]
-        press(u, st, *('cw',) * 3, 'push')
-        assert isinstance(u.screen, display.HostSaveAs)
-        if full:
-            press(u, st, 'cw')
-        assert press(u, st, 'push') == [command]
-        assert isinstance(u.screen, display.HostProfiles)
-
-
-def test_oled_profile_actions_confirm_setup_loading_and_scene_linking():
-    st = status(presets=[{'slot': 3, 'name': 'Live'}], host_profiles=['studio'],
-                host_profile_details={'studio': {'origin': 'user', 'kind': 'snapshot'}})
-    for button in ('push', 'confirm'):
-        u = display.UI()
-        u.stack = [display.HostActions('studio')]
-        press(u, st, button)
-        assert 'Replace audio setup' in text(u, st)[2]
-        assert press(u, st, 'back') == []
-        press(u, st, 'cw', 'cw', button, 'cw', button)
-        assert text(u, st)[0].strip() == 'Replace saved setup?'
-        assert press(u, st, button) == ['host preset studio 3']
-
-
-def test_output_level_editor_is_bounded_and_back_cancels():
-    st = status(outputs=[{'identity': 'local-dac', 'name': 'pHAT DAC', 'enabled': True, 'level': 100}])
-    for button in ('push', 'confirm'):
-        u = display.UI()
-        u.stack = [display.OutputActions('local-dac')]
-        press(u, st, 'cw', button, 'cw')
-        assert u.screen.value == 100
-        press(u, st, *('ccw',) * 10)
-        assert press(u, st, button) == ['output local-dac level 50']
-        press(u, st, button, *('ccw',) * 40)
-        assert u.screen.value == 0
-        assert press(u, st, 'back') == []
-
-
-def test_profile_readiness_and_session_history_have_human_readable_details():
-    st = status(profile_readiness={'state': 'partial', 'issues': [{'message': 'Missing: GP-150'}]},
-                session={'started': '2026-11-03 12:00:00', 'monitor_available': True, 'counters': {'xruns': 3},
-                         'events': [{'id': 1, 'time': '2026-11-03 12:01:00', 'severity': 'warning',
-                                     'detail': 'USB host disconnected', 'count': 1}]})
-    u = display.UI()
-    assert 'State: Partial' in display.ProfileReadiness().details(u, st)
-    assert 'Missing: GP-150' in display.ProfileReadiness().details(u, st)
-    assert 'XRuns: 3' in display.SessionInfo().details(u, st)
-    u.stack = [display.RecentEvents()]
-    press(u, st, 'push')
-    assert isinstance(u.screen, display.EventInfo) and 'Count: 1' in u.screen.details(u, st)
+    """The display speaks the service's own grammar: each command parses, and applies to a state."""
+    st = status([route(GP, "usb-host", 1, 2)], SCENES)
+    sent = [*press(at(st, "Audio", "Mixer"), st, "push"), *pick(at(st, "Audio", "GP-150", "USB host"), st, "3-4"),
+            *press(at(st, "Levels", "From GP-150 in"), st, "push"),
+            *press(at(st, "Levels", "From GP-150 in"), st, "ccw"),
+            *press(at(st, "Scenes"), st, "push", "push"), *press(at(st, "Scenes"), st, "cw", "push", "push")]
+    assert len(sent) == 6
+    state = {"routes": [{"src": GP, "dst": "usb-host", "dst_pair": 2}]}
+    for command in sent:
+        parsed = midi.parse_command(command)
+        if parsed.verb != "preset":
+            state, _ = midi.apply_command(state, parsed)
+    assert [(r.src, r.dst) for r in routing.from_state(state)] == [(MIXER, "local-dac")]
+    assert state["mute"]["in"] == [GP] and state["volume"]["in"] == {GP: 95}
 
 
 # --- USB ports --------------------------------------------------------------------------------
 
 def usb_status(mixer_port="3-1.2"):
-    """A high-speed device on bus 1, and the tracker with the mixer either behind one hub on root port 3-1 (the
+    """A fast device on bus 1, and the tracker with the mixer either behind one hub on root port 3-1 (the
     Pi 4's layout: they share its full-speed budget) or the mixer on a root port of its own."""
     root = mixer_port.split(".")[0]
     bus = int(mixer_port.split("-")[0])
     mixer = {"identity": f"usb-{mixer_port}-08bb:2902", "card": "CODEC", "name": "Mixer",
              "usb": {"bus": bus, "port": mixer_port, "speed": 12, "by_port": True},
              "in": {"channels": 2, "fs_load": 196}, "out": {"channels": 2, "fs_load": 192}}
-    gp = {"port": "1-1", "bus": 1, "fs_load": 0, "fs_demand": 0, "fs_budget": 1099}
+    fast = {"port": "1-1", "bus": 1, "fs_load": 0, "fs_demand": 0, "fs_budget": 1099}
     if root == "3-1":
         mixer["out"]["blocked"] = "USB full-speed budget: needs 192 B, 0 B of 1099 B free on port 3-1"
-        ports = [gp, {"port": "3-1", "bus": 3, "fs_load": 1099, "fs_demand": 1291, "fs_budget": 1099}]
+        ports = [fast, {"port": "3-1", "bus": 3, "fs_load": 1099, "fs_demand": 1291, "fs_budget": 1099}]
     else:
-        ports = [gp, {"port": root, "bus": bus, "fs_load": 388, "fs_demand": 388, "fs_budget": 1099},
+        ports = [fast, {"port": root, "bus": bus, "fs_load": 388, "fs_demand": 388, "fs_budget": 1099},
                  {"port": "3-1", "bus": 3, "fs_load": 903, "fs_demand": 903, "fs_budget": 1099}]
     return {"devices": [
         {"identity": GP, "card": "GP150", "name": "Guitar Rig", "usb": {"bus": 1, "port": "1-1", "speed": 480}},
@@ -581,138 +918,63 @@ def usb_status(mixer_port="3-1.2"):
         {"identity": "usb-host", "name": "USB host", "virtual": True}], "usb_ports": ports}
 
 
-def usb_groups_keys(st):
-    return [key for key, _, _ in display.usb_groups(st)]
-
-
-def usb_screen(st):
-    u = display.UI()
-    u.stack = [display.Home(), display.Status()]
-    press(u, st, *("cw",) * 7, "confirm")
-    assert u.screen.title == "USB ports"
-    return u
-
-
-def test_usb_ports_is_a_status_item_and_groups_devices_by_root_port():
+def test_usb_ports_say_how_full_each_is():
     st = usb_status(mixer_port="1-2")
-    u = usb_screen(st)
-    assert [r.rstrip() for r in text(u, st)[:7]] == [
-        "USB ports", "Port 1-1  FS 0/1099", ">p1 Guitar Rig   480M", "Port 1-2  FS 388/1099", " p2 Mixer         12M",
-        "Port 3-1  FS 903/1099", " p1.1 Tracker     12M"]
-    assert all(len(r.text) == display.COLS for r in u.render(st))
-    # only the devices can be selected, not the port headers
-    press(u, st, "cw", "cw")
-    assert text(u, st)[6].startswith(">p1.1 Tracker") and text(u, st)[5].startswith("Port 3-1")
-    press(u, st, "cw", "cw")
-    assert text(u, st)[6].startswith(">p1.1 Tracker")
-
-
-def test_usb_ports_marks_a_port_out_of_budget_and_the_device_refused_for_it():
+    assert text(at(st, "System", "Diagnostics", "USB ports"), st) == [
+        "USB ports", ">Port 1-1 [0% used]", " Port 1-2 [35% used]", " Port 3-1 [82% used]"]
     st = usb_status()
-    u = usb_screen(st)
-    rows = text(u, st)
-    assert rows[1].rstrip() == "Port 1-1  FS 0/1099"        # no mark where there is room
-    assert rows[3].rstrip() == "3-1  FS 1099/1099!"           # "Port" gives way to the mark
-    assert rows[5].startswith(" p1.2!Mixer") and rows[4].startswith(" p1.1 Tracker")
-    # a port whose load fits but a bridge still waits is marked too, and one exactly at budget
-    st["usb_ports"][1].update(fs_load=903)
-    assert text(u, st)[3].rstrip() == "Port 3-1 FS 903/1099!"     # one space less first
-    st["usb_ports"][1].update(fs_load=1099, fs_demand=1099)
-    assert text(u, st)[3].rstrip() == "3-1  FS 1099/1099!"
-    st["usb_ports"][1].update(fs_load=903, fs_demand=903)
-    assert text(u, st)[3].rstrip() == "Port 3-1  FS 903/1099"
+    u = at(st, "System", "Diagnostics", "USB ports")
+    assert text(u, st)[1:] == [">Port 1-1 [0% used]", " Port 3-1 [full]"]
+    st["usb_ports"][1].update(fs_load=903)       # it would fit, but the port refuses a device
+    assert text(u, st)[2] == " Port 3-1 [full]"
+    pick(u, st, "Port 3-1")
+    assert text(u, st) == ["Port 3-1", ">Tracker [12M]", " Mixer [no room]"]
 
 
-def test_usb_ports_detail_says_why_a_direction_was_refused_and_what_moving_does():
+def test_a_refused_device_says_why_and_what_moving_it_does():
     st = usb_status()
-    u = usb_screen(st)
-    press(u, st, "cw", "cw", "confirm")
-    lines = [r.strip("> ") for r in text(u, st)]
-    assert lines[0] == "Mixer" and lines[1] == "OUT refused:"
-    assert "needs 192 B," in lines[3]
-    details = [t for t, _ in u.screen.items(u, st, 0)]
-    assert details[1:5] == ["USB full-speed", "budget: needs 192 B,", "0 B of 1099 B free", "on port 3-1"]
-    assert details[5:] == ["Bus 3 port 1.2", "Path: 3-1.2", "Speed: 12 Mbit/s", "FS In: 196 B", "FS Out: 192 B",
-                           "Port FS: 1099/1099 B", "ID:", "usb-3-1.2-08bb:2902", "No serial: ID is port",
-                           "Moved = routes lost"]
-    # a device with a serial number keeps its identity on any port; a fast one takes no full-speed budget
-    st["devices"][0]["usb"]["by_port"] = False
-    st["devices"][0]["usb"]["label"] = "top blue"
-    u.stack[-1] = display.USBPortInfo(GP)
-    details = [t for t, _ in u.screen.items(u, st, 0)]
-    assert details[:3] == ["Bus 1 port 1", "Label: top blue", "Path: 1-1"]
-    assert "FS load: none (fast)" in details and details[-1] == "keeps ID on any port"
-    st["devices"] = []
-    assert text(u, st)[0].strip() == "(disconnected)"
+    u = at(st, "System", "Diagnostics", "USB ports", "Port 3-1", "Mixer")
+    details = dict(u.screen.details(u, st))
+    assert details["Output stopped"] == "USB port full" and details["State"] == "stopped"
+    assert details["USB port"] == "3-1.2" and details["Port load"] == "1099 of 1099"
+    assert details["USB load in"] == "196 bytes" and details["ID"] == "usb-3-1.2-08bb:2902"
+    assert any("another USB port" in label for label in details)
+    st["devices"][0]["usb"].update(by_port=False, label="top blue")
+    u.stack[-1] = display.DeviceInfo(GP)
+    details = dict(u.screen.details(u, st))
+    assert details["USB port"] == "top blue" and details["USB speed"] == "480 Mbit/s" and "Port load" not in details
+    assert not any("another USB port" in label for label in details)
 
 
-def test_usb_ports_uses_labels_scrolls_and_survives_missing_fields():
+def test_usb_ports_survive_missing_fields():
     st = usb_status(mixer_port="1-2")
-    st["devices"][0]["usb"]["label"] = "top blue"
     st["devices"][2]["usb"] = {"bus": 1}                          # no port path, no speed
     st["devices"][1]["usb"] = {"bus": 3, "port": "3-1.1", "speed": "x"}
     st["devices"].append({"identity": "usb-y", "card": "y", "name": "Y", "usb": {"speed": 12}})   # nothing known
     del st["usb_ports"][0]["fs_load"]
-    u = usb_screen(st)
-    rows = [r.rstrip() for r in text(u, st)]
-    assert rows[1:7] == ["Bus 1  FS ?", ">p? Mixer           ?", "Port 1-1  FS ?", " top blue Guitar 480M",
-                         "Port 3-1  FS 903/1099", " p1.1 Tracker       ?"]
-    assert usb_groups_keys(st) == ["1", "1-1", "3-1", None]   # the one with nothing known goes last
-    st["usb_ports"][2]["fs_budget"] = 0                          # the check is off: nothing can be over it
-    assert text(u, st)[5].rstrip() == "Port 3-1  FS 903/off"
-    # more devices than rows: the cursor stays in view with its port header, and the title counts lines
-    for k in range(6):
-        st["devices"].append({"identity": f"usb-x{k}", "card": f"x{k}", "name": f"X{k}",
-                              "usb": {"bus": 1, "port": f"1-1.{k + 3}", "speed": 12}})
-    press(u, st, *("cw",) * 9)
-    rows = u.render(st)
-    assert any(r.selected for r in rows) and rows[0].scroll[1] > rows[0].scroll[2]
+    st["usb_ports"][2]["fs_budget"] = 0                          # the check is off
+    u = at(st, "System", "Diagnostics", "USB ports")
+    assert [key for key, _, _ in display.usb_groups(st)] == ["1", "1-1", "3-1", None]
+    assert text(u, st)[1:] == [">Bus 1", " Port 1-1", " Port 3-1", " Bus ?"]
+    for port in ("Bus 1", "Port 3-1", "Bus ?"):
+        pick(u, st, port)
+        assert "[?]" in text(u, st)[1] or "[12M]" in text(u, st)[1]
+        press(u, st, "push")
+        assert u.render(st)
+        press(u, st, "back", "back")
     st["devices"], st["usb_ports"] = [], []
-    assert text(u, st)[1].strip() == "No USB audio devices"
-    assert u.handle("confirm", st, 0) == [] and u.screen.title == "USB ports"
+    assert text(u, st)[1] == "No USB audio devices" and press(u, st, "push") == []
 
 
-def test_usb_latency_is_chosen_from_outputs_and_offers_the_restart_that_applies_it():
-    st = status(engine_mode='hub', outputs=[], usb_latency={'selected': 'normal', 'requests': 4, 'pending': False})
-    u = display.UI()
-    press(u, st, 'cw', 'push')
-    assert 'USB latency: normal' in text(u, st)[2]
-    press(u, st, 'cw', 'push')
-    assert u.screen.title == 'USB latency'
-    assert press(u, st, 'push') == []            # already normal: nothing to do
-    assert press(u, st, 'cw', 'push') == ['usb latency low']
-    assert text(u, st)[0].strip() == 'Restart now?'
-    assert press(u, st, 'push') == []            # Later
-    assert u.screen.title == 'USB latency'
-    st['usb_latency'] = {'selected': 'low', 'requests': 4, 'pending': True}
-    press(u, st, 'back')
-    assert 'USB latency: low *' in text(u, st)[2]
-    press(u, st, 'push', 'cw', 'push')           # low again, still pending: offer the restart again
-    assert press(u, st, 'cw', 'push') == ['system reboot']
-
-
-def test_connections_ends_with_the_host_map():
-    u = display.UI()
-    u.hardware = {"devices": []}
-    hmap = {"channels": 26,
-            "inputs": [{"first": 1, "last": 2, "state": "reserved", "ends": []},
-                       {"first": 3, "last": 4, "state": "routed", "ends": [
-                           {"name": "Tracker", "first": 7, "last": 8, "present": True},
-                           {"name": "ZERO-OS", "first": 1, "last": 2, "present": False}]},
-                       {"first": 5, "last": 26, "state": "free", "ends": []}],
-            "outputs": [{"first": 1, "last": 2, "state": "routed",
-                         "ends": [{"name": "pHAT DAC", "first": 1, "last": 2}]}],
-            "midi": {"ports": 8, "control": 1, "parked": ["GP-150"],
-                     "cables": [{"cable": 1, "state": "control"},
-                                {"cable": 2, "state": "device", "name": "ZERO-OS", "present": False},
-                                {"cable": 3, "last": 8, "state": "free"}]}}
-    assert display.host_map_lines(hmap) == [
-        "IN 1-2 reserved", "IN 3-4 Tracker 7-8 + ZERO-OS 1-2 (absent)", "IN 5-26 free", "OUT 1-2 pHAT DAC 1-2",
-        "MIDI 1 control", "MIDI 2 ZERO-OS (absent)", "MIDI 3-8 free", "MIDI parked: GP-150"]
-    st = {"host_map": hmap}
-    press(u, st, *("cw",) * 5, "confirm")
-    assert u.screen.title == "Connections"
-    press(u, st, "cw", "cw", "confirm")
-    assert u.screen.title == "Host map"
-    assert any("IN 1-2 reserved" in line for line in text(u, st))
-    assert "No map yet:" in "".join(text(u, {}))
+def test_every_screen_opens_with_an_empty_status_and_an_empty_machine():
+    """Whatever is missing from the status, no screen fails."""
+    for st in ({}, status(), {"devices": [], "engine_mode": "host"}):
+        for depth in range(3):
+            for turns in range(8):
+                u = display.UI()
+                press(u, st, "push", *("cw",) * turns, "push")
+                for _ in range(depth):
+                    press(u, st, "cw", "push")
+                assert views.plain(u.render(st, 1.0))
+                press(u, st, "ccw", "back", "back", "back", "back", "back")
+                assert isinstance(u.screen, (display.Live, display.PowerWait))
