@@ -43,7 +43,7 @@ Home is a row of seven places that goes round, each with a line of live informat
   | Row | Values |
   |---|---|
   | Sleep | never, 15 s, 30 s, 1, 2, 5 or 10 min without input before the display goes dark (`idle_s`) |
-  | Screensaver | off, 10, 20, 30 or 60 s, 2 or 5 min without input before the screensaver (`saver_s`) |
+  | Screensaver | off, 10, 20 or 30 s, 1, 2 or 5 min without input before the screensaver (`saver_s`) |
   | Saver shows | the name, the clock or the status (`saver_style`) |
   | Brightness | 10, 25, 50, 75 or 100 % (`contrast`) |
   | Upside down | turns the picture 180° (`flip`) |

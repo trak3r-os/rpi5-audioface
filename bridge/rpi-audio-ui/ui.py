@@ -858,7 +858,9 @@ class Levels(Menu):
     needs_service = True
 
     def items(self, ui, status, now):
-        return [(row, row.key) for row in strips(ui, status, now)]
+        """A network stream muted here keeps its strip while the screen is open, so that it can be unmuted."""
+        self.listed.update(dict.fromkeys(row.key for row in strips(ui, status, now)))
+        return [(row, row.key) for row in strips(ui, status, now, True) if row.key in self.listed]
 
     def initial(self, ui, status, items):
         """What one hears: the DAC, else the first output."""
@@ -1712,8 +1714,10 @@ def usb_load(summary):
     return f"{100 * summary['fs_load'] / budget:.0f}% used"
 
 
-def port_name(key):
-    return f"Port {key}" if key and "-" in key else f"Bus {key or '?'}"
+def port_name(key, devices=()):
+    """The name that [usb] port_labels gives the port, or its path."""
+    label = next((d["usb"]["label"] for d in devices if d["usb"].get("port") == key and d["usb"].get("label")), "")
+    return label or f"Port {key}" if key and "-" in key else f"Bus {key or '?'}"
 
 
 class USBPorts(Menu):
@@ -1722,7 +1726,8 @@ class USBPorts(Menu):
     empty = "No USB audio devices"
 
     def items(self, ui, status, now):
-        return [(views.Item(port_name(key), usb_load(summary)), key) for key, summary, _ in usb_groups(status)]
+        return [(views.Item(port_name(key, devices), usb_load(summary)), key)
+                for key, summary, devices in usb_groups(status)]
 
     def select(self, ui, key, status, now):
         ui.stack.append(USBPort(key))
@@ -1736,7 +1741,7 @@ class USBPort(Menu):
         self.key = key
 
     def heading(self, ui, status):
-        return port_name(self.key)
+        return port_name(self.key, next((devices for key, _, devices in usb_groups(status) if key == self.key), ()))
 
     def items(self, ui, status, now):
         return [(views.Item(device_label(dev), "no room" if usb_blocked(dev) else usb_speed(dev["usb"])),

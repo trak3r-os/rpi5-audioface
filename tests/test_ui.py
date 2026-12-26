@@ -418,7 +418,18 @@ def test_a_muted_network_stream_can_be_unmuted_from_the_same_page():
     assert text(u, st)[2:] == ["MUTED", "Push: unmute"]
     assert press(u, st, "push") == ["output network-rtp on"]
     u = at(st, "Levels")
-    assert "Network RTP" not in " ".join(text(u, st))      # one that is off has no strip
+    assert "To Network RTP" not in [strip.name for strip in u.render(st).view.strips]   # one that is off has no strip
+
+
+def test_a_network_stream_muted_from_the_mixer_keeps_its_strip():
+    st = status()
+    st["devices"].append({"identity": "network-rtp", "name": "Network RTP", "virtual": True, "out": {"channels": 2}})
+    st["outputs"][2]["enabled"] = True
+    u = at(st, "Levels", "To Network RTP out")
+    press(u, st, "push", "back")
+    st["outputs"][2]["enabled"] = False
+    assert chosen(u, st) == "To Network RTP out"
+    assert press(u, st, "push", "push") == ["output network-rtp on"]
 
 
 def test_in_host_mode_what_goes_to_the_host_has_a_level():
@@ -929,6 +940,8 @@ def test_usb_ports_say_how_full_each_is():
     assert text(u, st)[2] == " Port 3-1 [full]"
     pick(u, st, "Port 3-1")
     assert text(u, st) == ["Port 3-1", ">Tracker [12M]", " Mixer [no room]"]
+    st["devices"][0]["usb"]["label"] = "top blue"      # [usb] port_labels
+    assert text(at(st, "System", "Diagnostics", "USB ports", "top blue"), st) == ["top blue", ">Guitar Rig [480M]"]
 
 
 def test_a_refused_device_says_why_and_what_moving_it_does():

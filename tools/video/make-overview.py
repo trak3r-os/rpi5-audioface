@@ -46,7 +46,7 @@ def crop_oled(name, side):
 
 
 def render_usb_ports(mixer_bus):
-    """The Status > USB ports screen, drawn by the project's own OLED renderer from a sample status."""
+    """System > Diagnostics > USB ports, drawn by the project's own OLED renderer from a sample status."""
     import render
     import sh1106
     import ui
@@ -70,10 +70,12 @@ def render_usb_ports(mixer_bus):
          "usb": {"bus": 1, "port": "1-1", "speed": 480}},
         tracker, mixer]}
     interface = ui.UI()
-    interface.stack = [ui.USBPorts()]
+    interface.stack = [ui.Live(), ui.USBPorts()]
     interface.hardware = {"wifi": {"state": "up", "signal": 88, "name": "Studio", "ip": "192.0.2.10"},
                           "usb_state": "configured", "devices": []}
-    canvas = render.draw_rows(sh1106.Canvas(), interface.render(status))
+    if mixer_bus == 3:
+        interface.handle("cw", status, 0.0)   # onto the full port
+    canvas = render.draw(sh1106.Canvas(), interface.render(status, 0.0))
     img = Image.new("RGB", (128, 64), "#02090d")
     for y in range(64):
         for x in range(128):

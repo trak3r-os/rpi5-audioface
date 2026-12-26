@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Build the illustrated English guide from docs/MANUAL.md. Needs Pillow and Markdown; no Pi or network access."""
 
-import copy
 import base64
+import copy
 import html
+import importlib.util
 import math
 import re
 import sys
@@ -21,6 +22,11 @@ sys.path.insert(0, str(ROOT / "bridge/rpi-audio-ui"))
 import render  # noqa: E402
 import sh1106  # noqa: E402
 import ui  # noqa: E402
+
+# The made-up status, hardware and levels of tools/ui-shots.py, so the guide and docs/DISPLAY.md show the same rig.
+_spec = importlib.util.spec_from_file_location("ui_shots", ROOT / "tools/ui-shots.py")
+shots = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(shots)
 
 INK = "#183348"
 MUTED = "#506878"
@@ -77,27 +83,27 @@ def save(image, name):
 
 
 def diagrams():
-    image, draw = sheet("Choose the audio mode in Outputs", 880)
-    modes = [(155, "USB host mode", "Computer / Force", "Record and play over USB"),
-             (405, "Hub: simultaneous outputs", "Local + USB + net", "Listen and record together"),
-             (655, "Standalone mode", "pHAT DAC", "Line output to your speakers")]
+    image, draw = sheet("Choose the audio mode in System → Audio mode", 880)
+    modes = [(155, "USB host only", "Computer / Force", "Record and play over USB"),
+             (405, "All outputs", "Local + USB + net", "Listen and record together"),
+             (655, "DAC only", "pHAT DAC", "Line output to your speakers")]
     for y, mode, target, detail in modes:
         draw.text((44, y - 65), mode, font=font(26, True), fill=TEAL)
         box(draw, (44, y, 352, y + 140), "Your USB gear", "Guitar, mixer, keyboard")
         box(draw, (566, y, 866, y + 140), "Raspberry Pi", "rpi-audio")
         box(draw, (1076, y, 1395, y + 140), target, detail.replace(" to ", "\nto "))
         arrow(draw, (360, y + 75), (553, y + 75), "USB-A")
-        arrow(draw, (874, y + 75), (1063, y + 75), "USB-C" if y == 155 else "Hub" if y == 405 else "I2S")
+        arrow(draw, (874, y + 75), (1063, y + 75), "USB-C" if y == 155 else "All" if y == 405 else "I2S")
     save(image, "01-uses.png")
 
     image, draw = sheet("Connect the hardware", 680)
     box(draw, (45, 120, 360, 265), "Audio / MIDI gear", "Connect to USB-A")
-    box(draw, (550, 120, 870, 265), "Pi 4 + OLED", "Encoder and buttons")
+    box(draw, (550, 120, 870, 265), "Pi + OLED", "Encoder and buttons")
     box(draw, (1060, 120, 1395, 265), "USB host", "Computer or Force")
     arrow(draw, (369, 192), (537, 192), "USB-A")
     arrow(draw, (878, 192), (1047, 192), "USB data")
     box(draw, (45, 405, 360, 550), "Power supply", "Via splitter in host mode")
-    box(draw, (550, 405, 870, 550), "pHAT DAC", "Hub / standalone output")
+    box(draw, (550, 405, 870, 550), "pHAT DAC", "All outputs / DAC only")
     box(draw, (1060, 405, 1395, 550), "Listening system", "Amplifier or active speakers")
     arrow(draw, (202, 397), (550, 278), "Power", BLUE)
     arrow(draw, (710, 278), (710, 392), "I2S")
@@ -110,7 +116,7 @@ def diagrams():
     draw.ellipse((100, 125, 320, 345), fill="white", outline=TEAL, width=8)
     draw.line((210, 150, 210, 200), fill=TEAL, width=8)
     draw.text((210, 375), "TURN + PRESS", font=font(26, True), fill=INK, anchor="mm")
-    for x, label, detail in ((660, "CONFIRM", "Select / confirm"), (1130, "BACK", "Return / cancel")):
+    for x, label, detail in ((660, "CONFIRM", "Same as a press"), (1130, "BACK", "Back one screen")):
         draw.ellipse((x - 65, 170, x + 65, 300), fill="white", outline=BLUE, width=6)
         draw.text((x, 330), label, font=font(26, True), fill=INK, anchor="mm")
         draw.text((x, 372), detail, font=font(23), fill=MUTED, anchor="mm")
@@ -125,11 +131,11 @@ def diagrams():
     arrow(draw, (885, 195), (1055, 195), "IN 3-8")
     arrow(draw, (1055, 278), (885, 278), "OUT 5-8", BLUE)
     arrow(draw, (545, 278), (372, 278), "Playback", BLUE)
-    draw.text((44, 380), "Channel numbers are examples. Use Connections to see the assignments on your Pi.",
+    draw.text((44, 380), "Channel numbers are examples. System → USB host → Channels shows yours.",
               font=font(24), fill=MUTED)
     save(image, "07-usb.png")
 
-    image, draw = sheet("Hub: one source, several outputs", 680)
+    image, draw = sheet("All outputs: one source, several destinations", 680)
     box(draw, (40, 265, 340, 415), "Audio source", "A device or USB host")
     box(draw, (530, 265, 830, 415), "One router", "Independent routes")
     arrow(draw, (350, 340), (520, 340))
@@ -187,7 +193,7 @@ def build_diagrams():
          "USB2 DATA -> host (after setup)"),
         ("5. Install and reboot", "Install with --hat --network\nReboot to enable the overlays\n"
          "Check doctor, status and OLED"),
-        ("6. Verify one path", "Choose Hub for local listening\nRoute one USB source to pHAT\n"
+        ("6. Verify one path", "System → Audio mode: All outputs\nAudio: connect a source to pHAT\n"
          "Then check USB and network"),
     ]
     for title, cards, note, name in [
@@ -218,148 +224,119 @@ def build_diagrams():
 
 
 def examples():
-    mixer = {"identity": "usb-mixer", "card": "CODEC", "name": "Mixer",
-             "in": {"channels": 2, "rate": 48000, "start": 1, "running": True, "level": 80, "muted": False}}
-    guitar = {"identity": "usb-guitar", "card": "GP150", "name": "Guitar Rig",
-              "in": {"channels": 6, "rate": 48000, "start": 3, "running": True, "level": 85, "muted": False},
-              "out": {"channels": 4, "rate": 48000, "start": 5, "running": True, "level": 80, "muted": False}}
-    dac = {"identity": "local-dac", "card": "sndrpihifiberry", "name": "pHAT DAC", "local": True,
-           "out": {"channels": 2, "rate": 48000, "running": True, "fixed_level": True}}
-    hardware = {"wifi": {"state": "up", "signal": 88, "name": "Studio WiFi", "ip": "192.0.2.10"},
-                "usb_state": "not attached", "devices": [dac]}
-    idle = {"devices": [], "gadget_channels": 26, "midi": {"host_connected": False},
-            "host_capture_rate": 0, "host_playback_rate": 0, "presets": []}
-    host = {"devices": [mixer, guitar], "gadget_channels": 26, "jack_ready": True, "feeder": "jack",
-            "host_capture_rate": 44100, "host_playback_rate": 44100,
-            "presets": [{"slot": 1, "name": "Live", "saved": "example"},
-                        {"slot": 2, "name": "Studio", "saved": "example"}],
-            "midi": {"host_connected": True, "endpoints": [{"endpoint": "usb-guitar/0", "port": 2}]}}
-    alone = copy.deepcopy(host)
-    alone.update(engine_mode="hub", hub={"card": "sndrpihifiberry", "channels": 2, "rate": 48000},
-                 host_capture_rate=0, host_playback_rate=0, midi=None)
-    alone["devices"].append(dac)
-    for identity, name in (("usb-host", "USB host"), ("network-rtp", "Network RTP"), ("network-link", "Link Audio")):
-        alone["devices"].append({"identity": identity, "name": name, "virtual": True, "out": {"channels": 2}})
-    outputs = [("local-dac", "pHAT DAC", "active", "I2S"), ("usb-host", "USB host", "waiting", "USB"),
-               ("network-rtp", "Network RTP", "sending", "RTP/PCM"),
-               ("network-link", "Link Audio", "waiting", "Link Audio")]
-    alone["host_profiles"] = ["akai-force", "generic"]
-    alone["host_profile"] = None
-    alone["outputs"] = [{"identity": identity, "name": name, "enabled": True, "state": state,
-                         "protocol": protocol, "channels": 2, "address": "239.69.1.1", "port": 5004,
-                         "sdp": "/run/rpi-audio/network-rtp.sdp", "http_port": 8080}
-                        for identity, name, state, protocol in outputs]
-    alone["routes"] = [{"src": "usb-mixer", "dst": "local-dac", "waiting": None}]
-    alone["midi_ports"] = [{"identity": "usb-keys", "name": "Keys", "port": 0, "in": True},
-                           {"identity": "usb-guitar", "name": "Guitar Rig", "port": 0, "in": True, "out": True}]
-    host['active_scene'] = {'slot': 1, 'name': 'Live', 'modified': True}
-    alone['active_scene'] = {'slot': 1, 'name': 'Live', 'modified': False}
-    return hardware, idle, host, alone
+    """(a rig with a full USB port, the same rig with nothing wrong, its hardware)."""
+    wrong = shots.demo_status()
+    fine = copy.deepcopy(wrong)
+    mixer = next(d for d in fine["devices"] if d.get("card") == "CODEC")
+    mixer["out"].update(running=True)
+    del mixer["out"]["blocked"]
+    for route in fine["routes"]:
+        route["waiting"] = None
+    for port in fine["usb_ports"]:
+        port["fs_demand"] = port["fs_load"]
+    fine["active_scene"]["modified"] = False
+    return wrong, fine, shots.HARDWARE
 
 
-def screen(screen, status, hardware, levels=None):
+def turn_to(interface, status, name):
+    """Turns the encoder, one way and then the other, until the cursor is on `name`."""
+    for turn in ("cw", "ccw"):
+        for _ in range(40):
+            if shots.label(interface.render(status, 0.0).view) == name:
+                return
+            interface.handle(turn, status, 0.0)
+    raise ValueError(f"no {name} on this screen")
+
+
+def reach(status, *places, turns=(), hardware=None):
+    """The interface as a user gets there from the live screen: a press opens Home, then each of `places` is turned to
+    and pressed. `turns` are the events that follow on the screen reached."""
     interface = ui.UI()
-    interface.stack = [screen]
-    interface.hardware = hardware
-    interface.levels = levels or {}
-    return panel(interface.render(status))
+    interface.hardware, interface.levels = hardware or shots.HARDWARE, shots.LEVELS
+    if places:
+        interface.handle("push", status, 0.0)
+    for place in places:
+        if place:
+            turn_to(interface, status, place)
+            interface.handle("push", status, 0.0)
+    for event in turns:
+        interface.handle(event, status, 0.0)
+    return interface
 
 
-def panel(rows):
-    canvas = render.draw_rows(sh1106.Canvas(), rows)
-    image = Image.new("RGB", (128, 64), "#02090d")
-    for y in range(64):
-        for x in range(128):
-            if canvas.get(x, y):
-                image.putpixel((x, y), (213, 245, 255))
-    return image.resize((640, 320), Image.Resampling.NEAREST)
+def panel(frame):
+    return shots.shot(render, sh1106, frame, 5)
+
+
+def screen(status, *places, **kwargs):
+    return panel(reach(status, *places, **kwargs).render(status, 0.0))
 
 
 def pair(name, first, second):
     image, draw = sheet("Example screens — rendered by rpi-audio", 450)
-    for x, (label, panel) in zip((42, 758), (first, second)):
+    for x, (label, picture) in zip((42, 758), (first, second)):
         draw.text((x, 88), label, font=font(25, True), fill=INK)
-        image.paste(panel, (x, 125))
+        image.paste(picture, (x, 125))
     save(image, name)
     # Keep the OLED lettering readable on narrow screens rather than shrinking two displays side by side.
     mobile = Image.new("RGB", (720, 890), PAPER)
     mobile_draw = ImageDraw.Draw(mobile)
     mobile_draw.text((40, 25), "OLED examples", font=font(28, True), fill=INK)
-    for y, (label, panel) in zip((90, 495), (first, second)):
+    for y, (label, picture) in zip((90, 495), (first, second)):
         mobile_draw.text((40, y), label, font=font(25, True), fill=INK)
-        mobile.paste(panel, (40, y + 45))
+        mobile.paste(picture, (40, y + 45))
     (IMAGES / "mobile").mkdir(exist_ok=True)
     mobile.save(IMAGES / "mobile" / name, optimize=True)
 
 
 def screenshots():
-    hw, idle, host, alone = examples()
-    live_hw = {**hw, "usb_state": "configured"}
-    pair("04-overview.png", ("No host stream", screen(ui.Overview(), idle, hw)),
-         ("Example active signal", screen(ui.Overview(), host, live_hw, {"in": 0.25, "out": 0.5})))
-    home = ui.Home()
-    home.cursor = 5
-    pair("05-connections.png", ("1. Open Connections", screen(home, host, live_hw)),
-         ("2. Choose a connection", screen(ui.Connections(), host, live_hw)))
-    capabilities = ui.DeviceInfo("usb-guitar")
-    mapping = ui.DeviceInfo("usb-guitar")
-    mapping.cursor = 8
-    pair("06-mappings.png", ("Device capabilities", screen(capabilities, host, live_hw)),
-         ("Scroll down for mappings", screen(mapping, host, live_hw)))
-    routes = ui.SendAudio()
-    pair("08-routes.png", ("1. Choose the source", screen(routes, alone, hw)),
-         ("2. Enable destinations", screen(ui.SendTargets("usb-mixer", 1), alone, hw)))
-    device = ui.Device("usb-guitar")
-    device.cursor, device.editing = 1, ("in", 85)
-    pair("09-levels-midi.png", ("Edit a level, then press", screen(device, host, live_hw)),
-         ("MIDI destinations for Keys", screen(ui.MidiTargets("usb-keys/0"), alone, hw)))
-    presets = ui.Presets()
-    presets.cursor = 1
-    pair("10-presets.png", ("Choose a slot", screen(presets, host, live_hw)),
-         ("Confirm before saving", screen(ui.Confirm("Save scene?", "Replace slot 2?", [], ""), host, live_hw)))
-    linked = copy.deepcopy(alone)
-    linked['host_profile_details'] = {
-        'akai-force': {'origin': 'user', 'kind': 'preset', 'preset': 3,
-                       'preset_available': True, 'reserve_in': [25, 26], 'reserve_out': [1, 2],
-                       'readiness': {'state': 'ready', 'issues': []}}}
-    pair('17-host-profiles.png', ('Save a separate setup', screen(ui.HostSaveAs(), alone, hw)),
-         ('Profile linked to scene 3', screen(ui.HostInfo('akai-force'), linked, hw)))
-    pair("14-outputs.png", ("Output switches and states", screen(ui.Outputs(), alone, hw)),
-         ("RTP connection details", screen(ui.OutputInfo("network-rtp"), alone, hw)))
-    health_hw = {**hw, 'machine': {'cpu_pct': 23, 'memory_pct': 48, 'temperature': 46.5, 'uptime': 7200},
-                 'pcm': {'sndrpihifiberry/out': {'buffer_size': 768, 'period_size': 256}}}
-    alone['engine'] = {'rate': 48000, 'period': 256, 'periods': 3}
-    alone['session'] = {'counters': {'xruns': 0}}
-    pair('15-status.png', ('Machine health', screen(ui.MachineInfo(), alone, health_hw)),
-         ('Inputs with real-peak layout', screen(ui.IOStatus('in'), alone, health_hw, {'p0': 0.25, 'p1': 0.5})))
-    pair('16-status-saver.png',
-         ('Status saver: machine', panel(ui.saver_rows('status', 0, status=alone, hardware=health_hw))),
-         ('Status saver: buffers', panel(ui.saver_rows('status', 6, status=alone, hardware=health_hw))))
-    ready = copy.deepcopy(alone)
-    ready['profile_readiness'] = {'state': 'ready', 'issues': []}
-    partial = copy.deepcopy(ready)
-    partial['profile_readiness'] = {'state': 'partial', 'issues': [{'message': 'Missing: Guitar Rig'}]}
-    pair('18-profile-readiness.png', ('Saved requirements present', screen(ui.ProfileReadiness(), ready, hw)),
-         ('A required device is missing', screen(ui.ProfileReadiness(), partial, hw)))
-    ready['outputs'][0]['level'] = 80
-    controls = ui.OutputActions('local-dac')
-    controls.cursor = 1
-    pair('19-output-levels.png', ('Choose the output level', screen(controls, ready, hw)),
-         ('Change, then press to apply', screen(ui.OutputLevel('local-dac', 50), ready, hw)))
-    ready['session'] = {'started': '2026-11-03 12:00:00', 'monitor_available': True,
-                        'counters': {'xruns': 3, 'device_disconnects': 1},
-                        'events': [{'id': 1, 'time': '2026-11-03 12:03:00', 'kind': 'xruns',
-                                    'detail': 'JACK xrun notifications', 'count': 3, 'severity': 'warning'},
-                                   {'id': 2, 'time': '2026-11-03 12:05:00', 'kind': 'device_disconnects',
-                                    'detail': 'Guitar Rig: unplugged', 'count': 1, 'severity': 'warning'}]}
-    counters = ui.SessionInfo()
-    counters.cursor = 7
-    pair('20-session-history.png', ('Session-wide counters', screen(counters, ready, hw)),
-         ('Open an event for details', screen(ui.RecentEvents(), ready, hw)))
-    pair("11-settings.png", ("Display preferences", screen(ui.Settings(), idle, hw)),
-         ("WiFi details (example)", screen(ui.WifiInfo(), idle, hw)))
-    pair('23-power.png', ('Shut down or restart', screen(ui.Power(), idle, hw)),
-         ('Cancel is selected by default', screen(ui.PowerConfirm('poweroff'), idle, hw)))
+    wrong, fine, hardware = examples()
+    unplugged = copy.deepcopy(fine)
+    unplugged.update(host_capture_rate=0, host_playback_rate=0)
+    pair("04-overview.png",
+         ("No host connected", screen(unplugged, hardware={**hardware, "usb_state": "not attached"})),
+         ("A host is playing", screen(fine)))
+    pair("05-connections.png", ("1. Press once: Home", screen(fine, "")),
+         ("2. Press on Audio: what goes where", screen(fine, "Audio")))
+    pair("06-mappings.png", ("Check → Devices", screen(wrong, "Check", "Devices")),
+         ("System → USB host → Channels", screen(fine, "System", "USB host", "Channels")))
+    pair("25-host-channels.png", ("Connected to the USB host", screen(fine, "Audio", "Mixer")),
+         ("Press again: choose channels", screen(fine, "Audio", "Mixer", "USB host")))
+    pair("08-routes.png", ("1. Turn to the output", screen(fine, "Audio", "Mixer", turns=("ccw",))),
+         ("2. Press: plugged in", screen(fine, "Audio", "Mixer", turns=("ccw", "push"))))
+    pair("09-levels-midi.png", ("Levels: every input and output", screen(fine, "Levels")),
+         ("MIDI: a keyboard into a device", screen(fine, "MIDI", "Keystep 37")))
+    pair("19-output-levels.png",
+         ("Turn: the level changes at once", screen(fine, "Levels", "To pHAT DAC", turns=("ccw",) * 5)),
+         ("Press: muted", screen(fine, "Levels", "To pHAT DAC", turns=("ccw",) * 5 + ("push",))))
+    pair("10-presets.png", ("Eight pads", screen(fine, "Scenes")),
+         ("Press a saved one", screen(fine, "Scenes", "Live")))
+    pair("17-host-profiles.png",
+         ("Save a new setup", screen(fine, "System", "USB host", "Setups", "Save as new")),
+         ("Details: a setup with a scene", screen(fine, "System", "USB host", "Setups", "my-host", "Details")))
+    pair("11-settings.png", ("System → Display", screen(fine, "System", "Display")),
+         ("System → Network → WiFi", screen(fine, "System", "Network", "WiFi")))
+    pair("15-status.png", ("Check → Signals", screen(fine, "Check", "Signals")),
+         ("System → Diagnostics → Machine", screen(fine, "System", "Diagnostics", "Machine")))
+    partial = copy.deepcopy(fine)
+    partial["profile_readiness"] = {"state": "partial", "issues": [{"message": "Missing: Guitar Rig"}]}
+    pair("18-profile-readiness.png",
+         ("Everything is here", screen(fine, "System", "Diagnostics", "Setup check", turns=("cw",))),
+         ("A device is missing", screen(partial, "System", "Diagnostics", "Setup check")))
+    pair("20-session-history.png", ("Since start", screen(fine, "System", "Diagnostics", "Since start")),
+         ("Event log", screen(fine, "System", "Diagnostics", "Event log")))
+    pair("16-status-saver.png",
+         *[(label, panel(ui.saver("status", step * ui.SAVER_STEP_S, None, fine, hardware, shots.LEVELS)))
+           for step, label in enumerate(("Status saver: the machine", "Status saver: the audio"))])
+    muted = copy.deepcopy(wrong)
+    next(o for o in muted["outputs"] if o["identity"] == "local-dac")["enabled"] = False
+    pair("24-check.png", ("Check: the problems come first", screen(muted, "Check")),
+         ("Press one: what to do", screen(muted, "Check", "pHAT DAC is muted")))
+    pair("14-outputs.png", ("A network stream", screen(fine, "System", "Network", "Network RTP")),
+         ("Its Details page, scrolled", screen(fine, "System", "Network", "Network RTP", "Details",
+                                               turns=("cw",) * 3)))
+    pair("23-power.png", ("Home → Power", screen(fine, "Power")),
+         ("Cancel is highlighted", screen(fine, "Power", "Shut down")))
 
 
 CSS = """

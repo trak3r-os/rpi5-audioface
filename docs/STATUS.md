@@ -4,9 +4,10 @@
 
 - [código] **Rediseño de la OLED** (`bridge/rpi-audio-ui/`), a petición del usuario («mucho más bonita, mejor, más simple»). En reposo, la escena, dos medidores grandes y una línea que dice qué pasa. Al tocar, un carrusel de siete sitios: Audio, Levels, Scenes, MIDI, Check, System y Power. Las conexiones se ven con su cable; Levels es un mezclador; Scenes, ocho pads; **Check** dice qué corta el sonido y ofrece el arreglo. Letra proporcional propia (`gfx.py`), `views.py` (qué se ve) separado de `render.py` (cómo se dibuja). Detalle en `docs/DISPLAY.md`.
 - [código] Una revisión aparte encontró fallos que se corrigieron con su prueba: tras cortar una ruta a un ausente, otra pulsación actuaba sobre la fila de al lado; en modo host no se podía quitar el mute de la salida USB; enlazar un setup con una escena borraba lo guardado sin avisar; un error podía cerrarse sin haberse dibujado; «unplugged» en salidas solo silenciadas.
-- [repo] 619 tests pasan y 13 se saltan (Python 3.12). 190 recorridos al azar por las pantallas en los tres modos, sin excepciones.
-- [Pi] **Instalado de prueba** con `tools/deploy.sh --ui-only --volatile` (21:35): `rpi-audio-ui` activo, sin errores de pantalla en el log, 0,5–2,2 ms por dibujo, ~1 % de CPU; `rpi-audiod` no se reinició (PID 643). **Se pierde al reiniciar la Pi**: falta el despliegue durable (dos reinicios, con MPC sin transmitir).
+- [repo] 620 tests pasan y 13 se saltan (Python 3.12). 190 recorridos al azar por las pantallas en los tres modos, sin excepciones.
+- [Pi] **Instalado de prueba** con `tools/deploy.sh --ui-only --volatile` (21:35, y la versión final a las 21:43): `rpi-audio-ui` activo, sin errores de pantalla en el log, 0,5–2,2 ms por dibujo, ~1 % de CPU; `rpi-audiod` no se reinició (PID 643). **Se pierde al reiniciar la Pi**: falta el despliegue durable (dos reinicios, con MPC sin transmitir).
 - **Sin comprobar:** cómo se ve y se maneja en el panel físico (lo tiene que decir el usuario), y los medidores con señal (el host no transmitía).
+- [repo] **Manual ilustrado** (`docs/MANUAL.md`, `docs/manual/`) reescrito con las pantallas nuevas y regenerado con `tools/build-manual.py`. El vídeo de `tools/video/` no se ha regenerado: enseña las viejas.
 - Herramientas: `tools/ui-shots.py DIR` dibuja todas las pantallas (`--tour`, las principales; `--status FICHERO`, con un estado real).
 
 ## Actualización del 26 de diciembre: sin audio por auriculares ni salida principal de la Force con la tarjeta rpi
