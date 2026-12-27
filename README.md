@@ -21,9 +21,13 @@ CI runs only when a GitHub release is published. Pushes, pull requests and draft
 
 **A Raspberry Pi 5 (or 4) that works as a USB audio hub.** Plug your USB sound cards, guitar processors, mixers and MIDI gear into the Pi, and plug the Pi into a computer or a standalone sampler. The host sees one class-compliant USB audio interface, **26 in × 26 out at 44.1 kHz, 16-bit by default**, plus **8 USB MIDI ports**. Each device gets its own channels.
 
-**New to the box?** Start with the [illustrated English user guide](docs/MANUAL.md), readable directly on GitHub. **To try the display without a box**, download [docs/index.html](docs/index.html) and open it in a browser: it is one file with the real interface and its knob working on a sample rig. The guide also has an [HTML edition](docs/manual/index.html) with a search box. GitHub's file viewer only shows the source of both. The guide covers USB recording, standalone pHAT listening, controls, meters, simultaneous outputs, network audio and scenes.
+**The project's site is [o3chords.com/rpi-audio](https://o3chords.com/rpi-audio/).** It has a [display you can try](https://o3chords.com/rpi-audio/), with the real interface and its knob working on a sample rig, a short film, the user guide and the build guide.
 
-**Building your own?** The [build guide and bill of materials](docs/MANUAL.md#16-build-your-own-device) lists quantities, required and optional parts, power/data connections, GPIO wiring, assembly, installation and first checks. It distinguishes the tested hardware from untested substitutes.
+**New to the box?** Start with the [illustrated user guide](docs/MANUAL.md), readable directly on GitHub or [on the site](https://o3chords.com/rpi-audio/manual/) with a search box. It covers USB recording, standalone pHAT listening, controls, meters, simultaneous outputs, network audio and scenes.
+
+**Building your own?** The [build guide](https://o3chords.com/rpi-audio/build/) has a parts list you can tick, a [printed case](hardware/enclosure/README.md), a picture of each assembly step, the wiring, the installation and the first checks. Nobody has printed the case yet. [Chapter 16 of the manual](docs/MANUAL.md#16-build-your-own-device) says what each part must do and what has not been tested.
+
+[![The box in its printed case, with the display and the knob on a black front panel (render)](docs/build/img/hero.webp)](https://o3chords.com/rpi-audio/build/)
 
 The optional OLED and knob show where each source goes, live levels, scenes and what to do when there is no sound.
 
@@ -73,7 +77,7 @@ The full protocol is in [docs/MIDI.md](docs/MIDI.md).
 
 ## What you need
 
-For the complete DAC/OLED/encoder build, use the [parts list with quantities and assembly instructions](docs/MANUAL.md#16-build-your-own-device). The short list below covers the USB hub itself.
+For the complete DAC/OLED/encoder build, use the [build guide's parts list](https://o3chords.com/rpi-audio/build/#parts). The short list below covers the USB hub itself.
 
 - A **Raspberry Pi 5** with its official power supply. This is the reference board since 2026-11-07, and all the measurements in [Performance](#performance) are from it. A **Raspberry Pi 4** takes the same SD card and install and was the original platform; its numbers are older and some are marked as Pi 4.
   - **Active cooling is recommended on a Pi 5.** With no fan it ran at 72–76 °C idle with the bridges and 79–81 °C with a host streaming, and the firmware starts cutting the clock at 80 °C. With a fan (the Pi 5's official Active Cooler, or any fan on its fan header) the same load stays at about 50 °C. See [Performance](#performance).
@@ -371,7 +375,7 @@ To remove it: `ssh root@force.local sh /data/mpc-addins/rpi-audio-internal-io/un
 
 The README's banner and diagrams are checked-in PNG images. Regenerate them with `python3 tools/build-readme-diagrams.py` (Pillow and DejaVu Sans fonts; no Pi or network access needed).
 
-Rebuild the web pages and the guide's images with `python3 tools/build-manual.py` (development dependencies: Pillow and Markdown, plus DejaVu Sans fonts). It needs no Pi or network access. It writes the front page `docs/index.html` and the guide `docs/manual/index.html`, each a single file that works offline, from the templates in `tools/manual/` and from `docs/MANUAL.md`. `tools/ui-demo.py` runs the real interface through everything that can be turned and pressed, and the front page's panel follows that record. The generated files are included so readers do not need those packages. To publish the pages on GitHub Pages, choose the branch `main` and the folder `/docs` in the repository's settings; it is not enabled yet.
+Rebuild the web pages and the guide's images with `python3 tools/build-manual.py` (development dependencies: Pillow and Markdown, plus DejaVu Sans fonts). It needs no Pi or network access. It writes the front page `docs/index.html`, the guide `docs/manual/index.html` and the build guide `docs/build/index.html` from the templates in `tools/manual/`, `docs/MANUAL.md` and the case's files in `hardware/enclosure/`. They work offline: the guide is a single file, and the other two take the case's pictures from `docs/build/img/`. `tools/ui-demo.py` runs the real interface through everything that can be turned and pressed, and the front page's panel follows that record. The generated files are included so readers do not need those packages. `--site DIR` also writes the copy that is published at [o3chords.com/rpi-audio](https://o3chords.com/rpi-audio/), and `--renders DIR` first makes the case's pictures in `docs/build/img/` from its full-size renders.
 
 Deploy to a Pi from another machine (the Pi needs SSH and passwordless sudo):
 
@@ -396,6 +400,7 @@ python3 -m pytest -q tests
 | `config/` | Settings installed to `/etc/rpi-audio/`, and device profiles |
 | `tools/` | Inventory, deployment, test tones, MIDI client |
 | `tools/hosts/`, `docs/hosts/` | Everything specific to one host |
+| `hardware/enclosure/` | The printed case: STL files, OpenSCAD source and notes |
 | `tests/` | pytest for the pure logic |
 | `docs/` | Notes: `PLAN.md`, `STATUS.md` and `hw/` (hardware sessions). These lab notes are in Spanish |
 

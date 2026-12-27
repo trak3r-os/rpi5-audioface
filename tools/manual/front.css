@@ -3,11 +3,6 @@
  align-items:center; }
 .hero h1 { font-size:clamp(36px,4.6vw,58px); line-height:1.04; }
 .hero .lead { font-size:clamp(18px,1.6vw,21px); max-width:34em; margin:20px 0 26px; }
-.go { display:flex; flex-wrap:wrap; gap:12px; margin:0; }
-.go a { display:inline-flex; align-items:center; min-height:48px; padding:0 22px; border-radius:8px; font-weight:600;
- text-decoration:none; background:#fff; color:#8d0c30; }
-.go a + a { background:none; color:#fff; box-shadow:inset 0 0 0 2px #fff; }
-.go a:hover { text-decoration:underline; }
 
 /* The front panel: a board with the OLED, the encoder and its two buttons. */
 .board { position:relative; display:grid; grid-template:"oled knob" auto "keys knob" auto / minmax(0,1fr) 168px;
@@ -41,9 +36,22 @@
 .tours button:hover { background:#fff4; }
 .tours button[aria-pressed=true] { background:#fff; color:#8d0c30; }
 
-section.part { padding:clamp(48px,7vw,92px) 0; }
-.part h2 { font-size:clamp(30px,3.4vw,42px); }
-.part .intro { max-width:62ch; margin:14px 0 30px; font-size:19px; }
+/* The film, only on the web site. */
+.film { background:var(--night); color:#f7eef1; padding:clamp(36px,5vw,64px) 0; }
+.film .wrap { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,8fr); gap:24px clamp(28px,5vw,72px);
+ align-items:center; }
+.film h2 { font-size:clamp(28px,3vw,38px); }
+.film p { color:#d8c6cc; }
+.player { position:relative; }
+.player video:not([controls]) { cursor:pointer; }
+.film video { display:block; width:100%; height:auto; aspect-ratio:16/9; border-radius:10px; background:#02090d; }
+.player button { position:absolute; white-space:nowrap; left:5.7%; bottom:9%; min-height:44px; padding:0 22px; border:0;
+ border-radius:8px; background:#fff; color:#8d0c30; font-size:clamp(17px,1.6vw,20px); font-weight:600; }
+.player button:hover { background:#ffe3ea; }
+.player button::before { content:""; display:inline-block; width:14px; height:18px; margin-right:12px; vertical-align:-2px;
+ background:currentColor; clip-path:polygon(0 0,100% 50%,0 100%); }
+.film :focus-visible { outline-color:#d5f5ff; }
+
 
 /* Where the sound goes. */
 .modes { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:12px; }
@@ -68,6 +76,18 @@ section.part { padding:clamp(48px,7vw,92px) 0; }
 .pi strong { font-size:24px; }
 .pi span { color:#fff; }
 
+/* How it works: five of its screens, and what is behind each. */
+.how { background:var(--tint); }
+.how .wrap { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,8fr); gap:24px clamp(28px,5vw,72px); }
+.how .wrap > div { position:sticky; top:92px; align-self:start; }
+.how ol { list-style:none; margin:0; padding:0; }
+.how li { display:grid; grid-template-columns:minmax(0,290px) minmax(0,1fr); gap:10px 30px; align-items:center;
+ padding:26px 0; border-top:1px solid var(--line); }
+.how li:first-child { padding-top:0; border:0; }
+.how li img { display:block; width:100%; height:auto; border-radius:6px; border:8px solid #02090d; }
+.how h3 { font-size:22px; }
+.how li p { margin:8px 0 0; max-width:60ch; }
+
 /* What each place of the display is for. */
 .places { background:var(--night); color:#f7eef1; }
 .places ul { list-style:none; margin:0; padding:0; display:grid; gap:38px 32px;
@@ -79,30 +99,28 @@ section.part { padding:clamp(48px,7vw,92px) 0; }
 .places strong { display:block; margin:14px 0 2px; font-size:22px; font-weight:600; }
 .places span { color:#d8c6cc; }
 
-/* Measured, and built. */
+/* Measured, and what it takes to build one. */
 .figures { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:34px 32px; margin:0; }
 .figures dt { font-size:clamp(34px,4vw,50px); font-weight:600; line-height:1.05; color:var(--link); }
 .figures dd { margin:8px 0 0; max-width:26ch; }
 .hosts { margin:38px 0 0; padding-top:20px; border-top:1px solid var(--line); max-width:80ch; }
-.build { background:var(--tint); }
-.build .wrap { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:36px clamp(32px,6vw,84px); }
-.build h2 { grid-column:1/-1; }
-.build h3 { font-size:22px; margin-bottom:12px; }
-.build ul { margin:0; padding:0; list-style:none; }
-.build li { padding:11px 0; border-top:1px solid var(--line); }
-.build li b { font-weight:600; }
-.build p { margin:14px 0; }
-.code { position:relative; }
-.code pre { padding-top:56px; }
-.code button { position:absolute; top:10px; right:10px; min-height:40px; padding:0 14px; border:0; border-radius:7px;
- background:#fff2; color:#fff; }
+.make { background:var(--tint); }
+.make .wrap { display:grid; grid-template-columns:minmax(0,7fr) minmax(0,6fr); gap:32px clamp(32px,6vw,84px);
+ align-items:center; }
+.make .intro { margin-bottom:18px; }
+.make ul { margin:0 0 26px; padding:0; list-style:none; }
+.make li { padding:11px 0; border-top:1px solid var(--line); }
+.make b { font-weight:600; }
+.make p:last-child { margin:24px 0 0; max-width:60ch; }
 
 @media (max-width:900px) {
- .hero .wrap, .build .wrap { grid-template-columns:minmax(0,1fr); }
+ .hero .wrap, .film .wrap, .how .wrap, .make .wrap { grid-template-columns:minmax(0,1fr); }
+ .how .wrap > div { position:static; }
  .places ul, .figures { grid-template-columns:repeat(2,minmax(0,1fr)); }
  .bar .wide { display:none; }
 }
 @media (max-width:600px) {
+ .player button { bottom:10px; padding:0 14px; }
  .board { grid-template:"oled oled" auto "knob keys" auto / minmax(0,1fr) auto; padding:42px 14px 18px; gap:18px; }
  .keys { flex-direction:column; justify-content:center; }
  .dial { grid-auto-flow:column; justify-content:start; align-items:center; }
@@ -113,6 +131,7 @@ section.part { padding:clamp(48px,7vw,92px) 0; }
  .rig ul { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
  .rig ul:last-of-type { grid-template-columns:repeat(4,minmax(0,1fr)); }
  .rig li { padding:10px 6px; text-align:center; }
+ .how li { grid-template-columns:minmax(0,1fr); }
  .rig strong { font-size:15px; } .rig li span { display:none; }
  .places ul { gap:26px 16px; } .places span { font-size:16px; line-height:1.4; display:block; }
 }

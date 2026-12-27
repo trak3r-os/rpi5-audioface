@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Build an rpi-audio</title>
+<meta name="description" content="Parts list, printed case, wiring, assembly in eight pictures, installation and first start of an rpi-audio hub.">
+{{head}}<style>{{style}}</style></head><body>{{family}}
+<header class="bar"><div class="wrap"><a class="name" href="../index.html">rpi-audio</a>
+<a class="wide" href="../index.html#how">How it works</a><a href="../index.html#panel">Try the display</a>
+<a href="../manual/index.html">Guide</a><a href="{{repo}}">GitHub</a></div></header>
+<main id="top">
+
+<section class="opening"><div class="wrap">
+<div><h1>Build one</h1>
+<p>A Raspberry Pi 5, a small DAC and a display with a knob, in a printed case of 133 × 118 × 52 mm. There is no circuit
+board to make: ready-made modules, 15 jumper wires and 18 screws.</p>
+<p class="go"><a href="#parts">Start with the parts</a><a href="#print">Get the case files</a></p></div>
+<figure><img {{exploded}} fetchpriority="high" alt="The box taken apart: the lid with its four screws on top; below it the Raspberry Pi with its cooler, the DAC, the splitter and the short cable; around the open tub, the side plate, the hatch, the clamp, the display module, the front panel and the knob"><figcaption>Render of
+the parts. The jumper wires are left out</figcaption></figure>
+</div>
+<nav class="wrap path" aria-label="Chapters"><a href="#parts">Parts</a><a class="box" href="#print">Print</a>
+<a class="box" href="#assemble">Assemble</a><a class="box" href="#wire">Wire</a><a href="#power">Power</a>
+<a href="#install">Install</a><a href="#check">Check</a></nav></section>
+
+<section class="part" id="parts"><div class="wrap">
+<h2>Parts for one box</h2>
+<p class="intro">Tick what you have. The ticks stay in this browser, so you can close the page and come back.</p>
+<div class="tally"><fieldset id="kind" hidden><legend class="unseen">What are you building?</legend>
+<label><input type="radio" name="kind" value="box" checked>The whole box</label>
+<label><input type="radio" name="kind" value="hub">Only the USB hub</label></fieldset>
+<p id="count" role="status"></p><button id="clear" hidden>Clear the ticks</button></div>
+<p class="hub quiet">The hub alone has no DAC, display or case. It joins your USB gear for a computer or sampler and starts by
+itself. You can add the rest later. This page now shows only what the hub needs.</p>
+
+<div class="shelf"><div><h3>The hub</h3><p>What joins your USB gear and shows it to the computer.</p></div><ul>
+<li><label><input type="checkbox" id="bom-pi"><b>1</b><span>Raspberry Pi 5</span></label><p>The memory size does not matter much:
+the reference one has 1 GB. A Pi 4 runs the same software<span class="box">, but this case is drawn for the Pi 5</span>.</p>
+<p class="where"><a href="https://www.raspberrypi.com/products/raspberry-pi-5/">Raspberry Pi 5</a></p></li>
+<li><label><input type="checkbox" id="bom-cooler"><b>1</b><span>Active Cooler</span></label><p>Do not skip it. Without a fan the Pi 5
+reaches 80 °C while a computer streams, slows down and the sound can break up.<span class="box"> The case is drawn around this one.</span></p>
+<p class="where"><a href="https://www.raspberrypi.com/products/active-cooler/">Active Cooler</a></p></li>
+<li><label><input type="checkbox" id="bom-card"><b>1</b><span>microSD card</span></label><p>32 GB is plenty. Raspberry Pi asks for at
+least 8 GB for the system without a desktop, which is the one to use. You also need a card reader once.</p>
+<p class="where"><a href="https://www.raspberrypi.com/products/sd-cards/">Raspberry Pi cards</a></p></li>
+<li><label><input type="checkbox" id="bom-supply"><b>1</b><span>USB-C power supply</span></label><p>The official 27 W one (5.1 V, 5 A).
+The splitter is made for the official supplies and may not suit other chargers.</p>
+<p class="where"><a href="https://www.raspberrypi.com/products/27w-power-supply/">27 W supply</a></p></li>
+<li><label><input type="checkbox" id="bom-splitter"><b>1</b><span>USB-C power and data splitter</span></label><p>The Pi has a single USB-C
+port for its power and for the computer. This board gives each its own socket. The reference is the 8086 USB-C/PWR
+Splitter. A headphone adapter or a Y cable is not the same thing.</p>
+<p class="where"><a href="https://www.lectronz.com/products/usb-c_pwr-splitter">Lectronz, the maker’s shop</a>
+<a href="https://www.tiendatec.es/raspberry-pi/raspberry-pi-alimentacion/1765-splitter-usb-c-datos-alimentacion-5065012371161.html">Tiendatec, Spain</a></p></li>
+<li><label><input type="checkbox" id="bom-link"><b>1</b><span>Short USB-C to USB-C cable</span></label><p>From the splitter to the Pi. It
+must carry data.<span class="box"> For this case: straight plugs no longer than 30 mm and no thicker than 12 × 7.5 mm, and about 15 cm in
+all.</span></p></li>
+<li><label><input type="checkbox" id="bom-host"><b>1</b><span>USB cable to the computer or sampler</span></label><p>USB-C at the box, and
+whatever your computer has at the other end. A data cable: many cables only charge.</p>
+<p class="where"><a href="https://www.adafruit.com/product/4474">A-to-C example</a></p></li>
+<li><label><input type="checkbox" id="bom-hub"><b>1</b><span>Powered USB hub <i>optional</i></span></label><p>For gear that takes its power from
+USB. Behind the splitter, the Pi gives 600 mA to all its USB sockets together. See <a href="#power">Power</a>.</p></li>
+</ul></div>
+
+<div class="shelf box"><div><h3>Sound without a computer</h3><p>A line output of its own, which also keeps the clock.</p></div><ul>
+<li><label><input type="checkbox" id="bom-dac"><b>1</b><span>Pimoroni pHAT DAC</span></label><p>Stereo line output, with a PCM5102A chip. Its
+40-pin socket comes loose and has to be soldered. Pimoroni no longer sells it, so look for old stock or a second-hand
+one. Another PCM5102A board that works with the <code>hifiberry-dac</code> overlay may do, but none has been tried and
+the case would not fit it.</p>
+<p class="where"><a href="https://shop.pimoroni.com/products/phat-dac">Pimoroni, retired</a>
+<a href="https://pinout.xyz/pinout/phat_dac">Its pins</a></p></li>
+<li><label><input type="checkbox" id="bom-rca"><b>1</b><span>Dual RCA block <i>optional</i></span></label><p>Kobiconn 161-4218-E, soldered to the
+DAC. Without it, use the 3.5 mm jack and print the side plate with a single hole.</p>
+<p class="where"><a href="https://shop.pimoroni.com/products/dual-phono-connector-for-phat-dac">Pimoroni, retired</a>
+<a href="https://www.electrokit.com/upload/product/41015/41015551/41015551.pdf">Drawing (PDF)</a></p></li>
+<li><label><input type="checkbox" id="bom-line"><b>1</b><span>Stereo line cable</span></label><p>3.5 mm jack or RCA at this end, and what your
+mixer or active speakers take at the other. The output does not drive headphones or passive speakers.</p></li>
+</ul></div>
+
+<div class="shelf box"><div><h3>Front panel</h3><p>The display and everything you turn and press.</p></div><ul>
+<li><label><input type="checkbox" id="bom-panel"><b>1</b><span>Display module with knob and two keys</span></label><p>One board with a 128 × 64
+<b>SH1106</b> display on I²C, an EC11 encoder with a push switch, and the keys CONFIRM and BACK. It has nine pins and
+runs on 3.3 V. Modules with an SSD1306 or an SPI display will not work. The case is drawn for a board of 66 × 36 mm
+with holes 59.2 × 29.2 mm apart; the linked one is listed as 65.2 × 35.1 mm, so print the fit test first.</p>
+<p class="where"><a href="https://www.bitsandparts.nl/en/display-oled-128x160-1.3-inch-i2c-white-with-ec11-rotary-encoder-p1931809">Bits &amp;
+Parts, example</a></p></li>
+</ul></div>
+
+<div class="shelf box"><div><h3>Wires and screws</h3><p>Every machine screw is M3, straight into the plastic. No inserts.</p></div><ul>
+<li><label><input type="checkbox" id="bom-mf"><b>6</b><span>Jumper wires, male to female, 5 or 10 cm</span></label><p>From the Pi’s pins to the
+DAC’s socket.</p>
+<p class="where"><a href="https://shop.pimoroni.com/products/jumper-jerky-junior">10 cm, choose Pin to Socket</a></p></li>
+<li><label><input type="checkbox" id="bom-ff"><b>9</b><span>Jumper wires, female to female, 10 cm</span></label><p>From the display module to the
+Pi.</p>
+<p class="where"><a href="https://shop.pimoroni.com/products/jumper-jerky-junior">10 cm, choose Socket to Socket</a></p></li>
+<li><label><input type="checkbox" id="bom-csk"><b>6</b><span>M3 × 8 screws, countersunk</span></label><p>Four for the lid, two for the side
+hatch. ISO 10642 or DIN 7991.</p></li>
+<li><label><input type="checkbox" id="bom-cap"><b>7</b><span>M3 × 8 screws, button or cap head</span></label><p>Five for the clips, two for the
+clamp behind the display. ISO 7380 or 912. No washers.</p></li>
+<li><label><input type="checkbox" id="bom-self"><b>4</b><span>Self-tapping screws, 2.5 to 3 mm × 5 to 6 mm</span></label><p>For the display
+module. The kind made for circuit boards and plastic.</p></li>
+<li><label><input type="checkbox" id="bom-lug"><b>1</b><span>M3 countersunk screw, 8 to 10 mm <i>with the RCA block</i></span></label><p>It holds the
+side plate to the block’s lug. Check the lug’s thread and depth first.</p></li>
+<li><label><input type="checkbox" id="bom-feet"><b>4</b><span>Stick-on rubber feet <i>optional</i></span></label><p>The floor is flat, so any size
+will do.</p></li>
+</ul></div>
+
+<div class="shelf box"><div><h3>The case</h3><p>Yours to print, or to have printed.</p></div><ul>
+<li><label><input type="checkbox" id="bom-case"><b>1</b><span>Set of printed parts</span></label><p>12 pieces from 8 files. Printed solid they
+would take 160 cm³: just under 200 g of PLA.</p>
+<p class="where"><a href="#print">Files and settings</a></p></li>
+</ul></div>
+
+<p class="tools"><b>Tools:</b> a computer that reads microSD cards.
+<span class="box">Also a small screwdriver for each kind of screw, a soldering iron for the DAC’s socket, and a multimeter to look for shorts.</span> Links were checked on 27 December 2026.
+They show what each part is. Shops run out of them.</p>
+</div></section>
+
+<section class="part print box" id="print"><div class="wrap">
+<div class="two"><div><h2>Print the case</h2>
+<p class="intro">Every part lies flat on a 180 × 180 mm bed, already turned the right way. No supports.</p>
+<div class="warn"><p><b>Nobody has printed this case yet.</b> It was checked on screen only, and some sizes come from photos. Print the
+fit test, measure your own parts, and tell us <a href="{{repo}}/issues">what did not fit</a>.</p></div>
+<p class="go dark">{{downloads}}</p></div>
+<figure><img {{print_parts}} loading="lazy" alt="The printed parts laid out as they go on the bed: tub, lid, front panel, side plate, clamp, hatch, five clips and the knob"><figcaption>Render of
+the printed parts</figcaption></figure></div>
+<div class="scroll"><table class="files"><thead><tr><th>Part</th><th>How many</th><th>Size on the bed</th><th>Good to know</th><th>File</th></tr></thead><tbody>
+{{files}}</tbody></table></div>
+<div class="two halves"><div><h3>Settings</h3>
+<dl class="settings"><div><dt>Material</dt><dd>PLA or PETG. The front panel and the side plate look best in a dark colour.</dd></div>
+<div><dt>Nozzle and layers</dt><dd>0.4 mm nozzle, 0.2 mm layers.</dd></div>
+<div><dt>Walls and infill</dt><dd>3 walls, 15 to 20 % infill.</dd></div>
+<div><dt>Supports</dt><dd>Off, even if the slicer warns about the tub. What it sees are the tops of the openings: bridges
+of 23 mm at most.</dd></div>
+<div><dt>The clamp</dt><dd>Solid: 4 walls, 100 % infill, in PETG if you can. It works as a spring.</dd></div></dl></div>
+<div><h3>Measure these before the long prints</h3>
+<p>If yours differ, change the number in the <a href="{{scad}}">OpenSCAD source</a> and export the part again. The
+<a href="{{enclosure}}">case’s own page</a> lists all of them and the commands.</p>
+<ul class="ticks">
+<li><label><input type="checkbox" id="fit-module"><span><b>The display module, with the fit test.</b> The glass should rest on the window frame, the
+four holes meet the posts, and both keys click. Loose glass: lower <code>mod_gap</code> by 0.2.</span></label></li>
+<li><label><input type="checkbox" id="fit-header"><span><b>The module’s nine pins.</b> The case expects a row along the top edge, left of the
+middle seen from the front (<code>hdr_c</code>).</span></label></li>
+<li><label><input type="checkbox" id="fit-splitter"><span><b>The splitter.</b> The pocket is for a board of 27 × 20 mm with its three sockets where the
+photos show them (<code>spl_w</code>, <code>spl_d</code>, <code>spl_data</code>, <code>spl_pwr</code>).</span></label></li>
+<li><label><input type="checkbox" id="fit-plug"><span><b>The short cable’s plugs.</b> At most 30 mm long and 12 × 7.5 mm thick
+(<code>usbc_head</code>, <code>usbc_body</code>).</span></label></li>
+<li><label><input type="checkbox" id="fit-jack"><span><b>The DAC’s jack.</b> Its centre should be 14.7 mm from the edge next to pin 1
+(<code>jack</code>).</span></label></li>
+<li><label><input type="checkbox" id="fit-knob"><span><b>The encoder.</b> The knob fits a 6 mm shaft with a flat, on a body that stands 6.5 mm above the
+board (<code>enc_h</code>).</span></label></li>
+</ul></div></div>
+</div></section>
+
+<section class="part box" id="assemble"><div class="wrap">
+<h2>Put it together</h2>
+<p class="intro">Keep the power off until the end of step 7. In the pictures, what each step adds is red.</p>
+<div class="first"><h3>First, on the table</h3><ul class="ticks">
+<li><label><input type="checkbox" id="pre-card"><span><b>Write the card now.</b> Once the box is closed, the card is behind the front panel. In
+<a href="https://www.raspberrypi.com/software/">Raspberry Pi Imager</a> choose Raspberry Pi OS Lite, 64-bit, and in its
+settings a user, a password, your WiFi if you need it, and SSH turned on.</span></label></li>
+<li><label><input type="checkbox" id="pre-solder"><span><b>Solder the DAC’s socket</b>, on the side without components, and the RCA block if you use
+it. Do it with the board connected to nothing.</span></label></li>
+<li><label><input type="checkbox" id="pre-cooler"><span><b>Fit the Active Cooler on the Pi</b> and plug its cable into the fan socket. Put the card
+in.</span></label></li></ul></div>
+<ol class="steps">
+<li id="step1"><img {{step_1}} loading="lazy" alt="Render: the splitter in its pocket at the back right corner of the empty tub, held by one clip"><div>
+<h3>Splitter</h3><p>Drop it into the pocket at the back right, with its sockets against the openings marked PWR and HOST. Hold it
+with one clip.</p><p class="uses">1 clip, 1 M3 × 8 button head</p><label class="done"><input type="checkbox" id="step-1">Done</label></div></li>
+<li id="step2"><img {{step_2}} loading="lazy" alt="Render: the Raspberry Pi with its cooler in the middle of the tub, its USB and network sockets through the back wall, two clips on its front corners"><div>
+<h3>Raspberry Pi</h3><p>Rest it on the back posts with the front a little raised. Slide it back until the USB and network sockets are in
+their windows, then lower the front. Fit two clips on the front corners.</p>
+<p class="uses">2 clips, 2 M3 × 8 button heads</p><label class="done"><input type="checkbox" id="step-2">Done</label></div></li>
+<li id="step3"><img {{step_3}} loading="lazy" alt="Render: a short USB-C cable that leaves the splitter, turns round in the right-hand channel and enters the side of the Raspberry Pi"><div>
+<h3>Short cable</h3><p>Plug one end into the splitter’s third socket, DATA POWER. Lay the cable in a U along the right wall and plug the
+other end into the Pi. The opening in the side wall lets you push the plug straight in.</p>
+<p class="uses">1 short USB-C cable</p><label class="done"><input type="checkbox" id="step-3">Done</label></div></li>
+<li id="step4"><img {{step_4}} loading="lazy" alt="Render: the DAC upside down along the left wall, fixed to the side plate, with two clips and six jumper wires that cross to the Raspberry Pi’s header"><div>
+<h3>DAC</h3><p>Push its jack and RCAs through the side plate, and screw the plate to the RCA block’s lug. Lower both together: the
+plate slides down the slots of the left wall and the board, upside down, lands on its posts. Fit two clips.</p>
+<p>Then the six jumpers, each from a pin of the Pi to the same pin of the DAC: 2, 4, 6, 12, 35 and 40. Pin 1 is at the front
+on both. <a href="#wire">See the drawing</a>.</p>
+<p class="uses">Side plate, 1 M3 countersunk for the lug, 2 clips, 2 M3 × 8 button heads, 6 male to female wires</p>
+<label class="done"><input type="checkbox" id="step-4">Done</label></div></li>
+<li id="step5"><img {{step_5}} loading="lazy" alt="Render: the front panel lying face down, the display module above its four posts, and a screw over each corner of the module"><div>
+<h3>Display on the front panel</h3><p>Rest the panel face down on two books, because the encoder’s shaft will stick out through the front.
+Set the module on the four posts: glass in the window, encoder through its hole.
+Drive the four screws in turns, crosswise, until they are snug. They bite straight into the plastic, so stop there.</p>
+<p>Leave its wires for step 7.</p>
+<p class="uses">Front panel, 4 self-tapping screws</p><label class="done"><input type="checkbox" id="step-5">Done</label></div></li>
+<li id="step6"><img {{step_6}} loading="lazy" alt="Render: the front panel in its slots at the front of the tub, and the clamp standing behind the display module"><div>
+<h3>Front panel and clamp</h3><p>Slide the panel down into the slots at both sides. The thin rod behind it, which presses the Pi’s power button, drops into
+its fork.</p>
+<p>Lower the clamp behind the module, held back about 1 mm. Push it forward by hand until its four pads touch the board, and
+only then fit and tighten its two screws, without washers. They pull it forward and press the glass against the window.</p>
+<p class="uses">Clamp, 2 M3 × 8 button heads</p><label class="done"><input type="checkbox" id="step-6">Done</label></div></li>
+<li id="step7"><img {{step_7}} loading="lazy" alt="Render: nine jumper wires from the pins at the top left of the display module, back over the clamp to the inner row of the Raspberry Pi’s header"><div>
+<h3>Display wires</h3><p>Nine wires, from the module’s pins to the inner row of the Pi’s header. Follow the names printed on the module, not the
+order of the drawing. Lead them back and down, clear of the fan. <a href="#wire">See the drawing</a>.</p>
+<p>With the multimeter, make sure that 3.3 V, 5 V and ground do not touch each other.</p>
+<p class="uses">9 female to female wires</p><label class="done"><input type="checkbox" id="step-7">Done</label>
+<p class="pause"><b>Stop here and try it with the lid off.</b> Do <a href="#power">Power</a>, <a href="#install">Install</a> and
+<a href="#check">Check</a>, unplug it, and come back.</p></div></li>
+<li id="step8"><img {{step_8}} loading="lazy" alt="Render: the lid above the box with its four screws, the hatch at the right side with two, and the knob in front of its shaft"><div>
+<h3>Lid, hatch and knob</h3><p>Check that no wire is caught and none touches the fan. Fit the lid: its lip covers the top of the front panel. Then
+the hatch at the side, and push the knob on.</p>
+<p class="uses">Lid, hatch and knob, 6 M3 × 8 countersunk</p><label class="done"><input type="checkbox" id="step-8">Done</label></div></li>
+</ol>
+<details><summary>Getting the card out later</summary><p>Take off the lid. Unplug the display’s wires from the module, undo the
+clamp’s two screws and lift the clamp out, then lift the front panel with its module. The card slides out towards you.</p></details>
+<details><summary>Building without the printed case</summary><p>The DAC can sit straight on the Pi’s header, with spacers under it. It then
+covers the pins, so the display needs a stacking header or a breakout; the reference unit has its wires soldered to the
+pads on top of the DAC. Pin 6 is free in that case and is as good a ground as pin 9. A bare SH1106 display, an encoder and
+two buttons work as well as the module. Chapter 16 of the
+<a href="../manual/index.html#16-build-your-own-device">guide</a> has the details.</p></details>
+</div></section>
+
+<section class="part wire box" id="wire"><div class="wrap">
+<h2>Wiring</h2>
+<p class="intro">Fifteen wires, all on the Pi’s 40-pin header. Do it with nothing plugged in.</p>
+<div class="two diagram"><figure>{{wiring}}<figcaption>Looking down into the case, with its front towards you. Pin 1 is at the front.
+The DAC lies upside down, so its rows are the other way round.</figcaption></figure>
+<div><h3>Display module to the Pi</h3>
+<table class="pins"><thead><tr><th>Module</th><th>Pi pin</th><th>Signal</th></tr></thead><tbody>
+{{panel_pins}}</tbody></table>
+<p>Use 3.3 V for the module, never 5 V: its switches may be tied to its supply, and 5 V can damage the Pi’s inputs. Some
+modules shorten the names to PSH, CON and BAK. If the knob turns the wrong way there is a setting for it, so you need not swap
+A and B.</p>
+<h3>DAC to the Pi</h3>
+<table class="pins"><thead><tr><th>DAC pin</th><th>Pi pin</th><th>Signal</th></tr></thead><tbody>
+{{dac_pins}}</tbody></table>
+<p>If your DAC board also needs 3.3 V, add pin 17.</p></div></div>
+</div></section>
+
+<section class="part" id="power"><div class="wrap">
+<h2>Power and the computer</h2>
+<div class="two halves"><div>
+<div class="scroll"><table class="ports"><thead><tr><th>Splitter socket</th><th class="box">On the case</th><th>Goes to</th></tr></thead><tbody>
+<tr><td>POWER</td><td class="box">PWR, at the back</td><td>The USB-C power supply</td></tr>
+<tr><td>USB2 DATA</td><td class="box">HOST, at the back</td><td>Your computer or sampler. It carries data and no power, in either direction</td></tr>
+<tr><td>DATA POWER</td><td class="box">Inside</td><td>The Pi’s USB-C, with the short cable</td></tr></tbody></table></div>
+<p>Your mixers, instruments and keyboards go in the Pi’s USB-A sockets.<span class="box"> The DAC’s output, at the left side, goes to
+a line input of your mixer or active speakers. Start with them turned down.</span></p>
+<p>Connect the box straight to the computer or sampler, without a hub in between.</p></div>
+<div><h3>How much your USB gear can draw</h3><p>The splitter has no USB-PD, so the Pi 5 cannot tell what your supply can give and
+counts on 3 A. It then allows <b>600 mA for all four USB-A sockets together</b>. Gear with a supply of its own takes nothing from that. For the
+rest, use a powered hub.</p>
+<h3>The fan</h3><p>With a computer streaming, the Pi 5 ran at 79 to 81 °C without a fan and at 49 to 53 °C with one. It lowers its speed
+at 80 °C. The fan follows the temperature by itself.</p></div></div>
+<div class="two views box"><figure><img {{rear}} loading="lazy" alt="Render of the back of the box: network socket, four USB-A sockets, and the openings marked HOST and PWR"><figcaption>Back:
+USB and network from the Pi, HOST and PWR from the splitter</figcaption></figure>
+<figure><img {{side_audio}} loading="lazy" alt="Render of the left side of the box: the dark plate with the line output jack and two RCA sockets, marked LINE, R and L"><figcaption>Left
+side: the DAC’s line output, as a 3.5 mm jack and two RCAs</figcaption></figure></div>
+<details class="box"><summary>Going round the splitter</summary><p>To power the Pi directly, or if the splitter fails: unplug PWR and
+HOST, take off the side hatch, pull the short cable out of the Pi and plug your own in. The hatch with a notch closes around
+it. One cable then does everything: with a power supply there is no computer, and with a computer its port must be able to
+feed a Pi 5.</p></details>
+</div></section>
+
+<section class="part install" id="install"><div class="wrap">
+<h2>Install and first start</h2>
+<div class="two halves"><div><ol class="plain">
+<li><b>Power it</b> with the computer still unplugged, and wait for the Pi to join your network.</li>
+<li><b>Connect to it</b> from another computer: <code>ssh YOUR-USER@YOUR-PI.local</code>, with the names you chose in Imager.</li>
+<li><b>Run these commands.</b> It needs the Internet and may take several minutes.</li></ol>
+<div class="code"><pre><code id="commands">sudo apt update
+sudo apt install -y git
+git clone {{repo}}.git
+cd rpi5-audioface
+<span class="box">sudo ./install.sh --hat --network</span><span class="hub">sudo ./install.sh</span>
+sudo reboot</code></pre><button id="copy">Copy</button></div>
+<p class="box"><code>--hat</code> sets up the DAC and the display. <code>--network</code> adds sound over the network; leave it out if you
+will not use it. The restart is what turns the DAC and the display on.</p>
+<p class="hub">Run it again with <code>--hat</code> when you add the DAC and the display.</p>
+<p>After the restart, connect again and check:</p>
+<pre><code>rpi-audiod doctor
+rpi-audiod status</code></pre>
+<p><code>doctor</code> prints one line for each thing it looks at.</p></div>
+<div class="box starts"><h3>What you should see</h3><ol>
+<li><img {{first_live}} alt="Display: live screen with the input and output meters at rest, and the line No USB host"><p>The live screen, first of all. A fresh box is in
+<b>USB host only</b> mode, so it waits for a computer.</p></li>
+<li><img {{first_mode}} alt="Display: Audio mode, with All outputs, USB host only (in use) and DAC only"><p>To hear it through the DAC, open <b>System</b>, then <b>Audio
+mode</b>, and choose <b>All outputs</b>.</p></li>
+<li><img {{first_change}} alt="Display: Change mode? The sound stops briefly. Cancel, Change"><p>It asks before it does anything that stops the sound. Turn to
+<b>Change</b> and press.</p></li>
+<li><img {{first_cable}} alt="Display: a cable drawn from Mixer to pHAT DAC, on"><p>In <b>Audio</b>, press a source and then an output. Now it plays.</p></li></ol></div>
+<div class="hub"><h3>With the computer</h3><p>Plug in the splitter’s USB2 DATA side. The computer lists an audio interface and MIDI ports
+called <b>rpi-audio</b>. Choose it in your music program: each device on the Pi has channels of its own.</p></div></div>
+</div></section>
+
+<section class="part" id="check"><div class="wrap">
+<h2>Check it, one thing at a time</h2>
+<div class="two halves"><div><ul class="ticks">
+<li><label><input type="checkbox" id="ok-power"><span><b>Power.</b> The Pi starts and stays on.</span></label></li>
+<li class="box"><label><input type="checkbox" id="ok-screen"><span><b>Display.</b> The live screen appears, all of it, inside the window.</span></label></li>
+<li class="box"><label><input type="checkbox" id="ok-knob"><span><b>Knob and keys.</b> Each click of the knob moves one place. Pressing it and CONFIRM
+do the same; BACK returns.</span></label></li>
+<li class="box"><label><input type="checkbox" id="ok-dac"><span><b>DAC.</b> With <b>All outputs</b>, a USB source connected to <b>pHAT DAC</b> is heard.</span></label></li>
+<li><label><input type="checkbox" id="ok-host"><span><b>Computer.</b> It lists <b>rpi-audio</b>, and a track set to the right channels records your
+gear.</span></label></li>
+<li><label><input type="checkbox" id="ok-heat"><span><b>Temperature.</b> <span class="box">After an hour, look at <b>System</b>, <b>Diagnostics</b>,
+<b>Machine</b>.</span><span class="hub">Run <code>cat /sys/class/thermal/thermal_zone0/temp</code> after an
+hour: it is in thousandths of a degree.</span> It should stay well below 80 °C.</span></label></li></ul>
+<p class="box">All ticked? Switch it off with <b>Power</b>, <b>Shut down</b>, wait until the green light on the Pi stops blinking,
+unplug it and go back to <a href="#step8">step 8</a> to close the box. Then look at the temperature once more: nobody has measured it
+with the lid on.</p></div>
+<div><h3>If something is wrong</h3>
+<details class="box"><summary>The display stays dark</summary><p>Unplug everything first. Check 3.3 V and ground at the module, then SDA on
+pin 3 and SCL on pin 5. The display has to be an SH1106 at address 0x3C. If it still stays dark, run the test from the
+folder you installed from:</p><pre><code>sudo systemctl stop rpi-audio-ui
+sudo python3 tools/oled-test.py --hold 5
+sudo systemctl start rpi-audio-ui</code></pre></details>
+<details class="box"><summary>The knob turns the wrong way</summary><p>Turn on <b>System</b>, <b>Display</b>, <b>Knob reversed</b>. No need to
+touch the wires.</p></details>
+<details class="box"><summary>A key does nothing</summary><p>The first touch only wakes a dark screen. Then check pins 15, 29 and 31 and
+ground. This prints every turn and press for 20 seconds:</p><pre><code>sudo systemctl stop rpi-audio-ui
+sudo python3 tools/panel-test.py --seconds 20
+sudo systemctl start rpi-audio-ui</code></pre></details>
+<details class="box"><summary>No sound from the DAC</summary><p>Press the knob: if something stops the sound, it opens on <b>Check</b>, which
+says what and how to fix it. If the DAC is not listed by <code>aplay -l</code> as <code>sndrpihifiberry</code>, look at its six
+wires and restart.</p></details>
+<details><summary>The computer does not see it</summary><p>Try another cable at HOST: a cable that only charges is the usual reason. Check that
+the short cable goes from DATA POWER to the Pi’s USB-C, not to a USB-A socket, and that there is no hub on the way to
+the computer.</p></details>
+<details><summary>A device does not start</summary><p>Older and simpler USB gear shares a small allowance on each socket.
+<span class="box"><b>Check</b> says <b>USB port full</b> when it runs out.</span> Move the device to another USB-A socket, without a hub.</p></details>
+<details><summary>Clicks, or sound that breaks up</summary><p>Look at the temperature first, then at the power: <code>vcgencmd
+get_throttled</code> says <code>0x0</code> when neither has been a problem.</p></details>
+<p>The <a href="../manual/index.html#11-if-something-is-not-working">guide</a> goes through every message of the display.</p></div></div>
+</div></section>
+</main>
+<footer><div class="wrap"><p>The case and everything else here are free software under the GPL-3.0-or-later licence. Print it, change it,
+share your changes.</p><ul><li><a href="../index.html">Front page</a></li><li><a href="../manual/index.html">User guide</a></li>
+<li><a href="{{enclosure}}">Case notes</a></li><li><a href="{{repo}}/issues">Issues</a></li></ul></div></footer>
+<script>{{script}}</script>
+</body></html>

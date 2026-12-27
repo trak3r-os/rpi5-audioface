@@ -225,6 +225,12 @@ choose(0);
 const sized = new ResizeObserver(wires);
 sized.observe($("rig"));
 
-$("copy").onclick = () => navigator.clipboard.writeText($("commands").textContent)
-  .then(() => $("copy").textContent = "Copied", () => getSelection().selectAllChildren($("commands")));
+const film = document.querySelector("#film video"), start = document.querySelector("#film button");
+if (film) {
+  // The player's own controls would cover the button, so they come with the film.
+  start.hidden = false;
+  film.controls = false;
+  start.onclick = () => { film.controls = true; start.hidden = true; film.focus(); film.play(); };
+  film.onclick = () => { if (!start.hidden) start.click(); };  // the picture is a button too
+}
 }

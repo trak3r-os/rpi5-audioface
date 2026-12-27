@@ -1,0 +1,197 @@
+.opening { background:var(--berry); color:#fff; padding-top:clamp(28px,4vw,52px); }
+.opening .wrap:first-child { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:28px clamp(28px,5vw,72px);
+ align-items:center; padding-bottom:clamp(24px,4vw,48px); }
+.opening h1 { font-size:clamp(44px,6vw,76px); }
+.opening p { font-size:clamp(18px,1.6vw,21px); max-width:34em; margin:18px 0 26px; }
+.opening .go { font-size:17px; }
+.opening figure img { max-height:620px; object-fit:contain; }
+.opening figcaption { color:#ffe3ea; text-align:center; }
+/* The seven chapters, as a strip that closes the opening. */
+.path { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:2px; }
+.path a { display:flex; gap:9px; align-items:baseline; padding:14px 16px 16px; background:#171316; color:#fff;
+ text-decoration:none; }
+.path a:first-child { border-top-left-radius:10px; } .path a:last-child { border-top-right-radius:10px; }
+.path a:hover { background:#352d31; }
+.path { counter-reset:chapter; } .path a { counter-increment:chapter; }
+.path a::before { content:counter(chapter); color:#ff9db4; font-weight:600; }
+.opening :focus-visible { outline-color:#d5f5ff; }
+
+/* Two sizes of build: the whole box, or only the hub. */
+.hub, [data-kind=hub] .box { display:none; }
+[data-kind=hub] .hub { display:revert; }
+.quiet { max-width:74ch; }
+.part h3 { font-size:22px; }
+.part p { max-width:70ch; }
+.two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:32px clamp(32px,6vw,84px); align-items:start; }
+
+/* The parts. */
+.tally { position:sticky; top:60px; z-index:3; display:flex; flex-wrap:wrap; align-items:center; gap:10px 24px;
+ padding:12px 0; background:var(--paper); border-bottom:2px solid var(--ink); }
+.tally p { margin:0 0 0 auto; font-weight:600; }
+.tally fieldset { display:flex; margin:0; padding:0; border:0; }
+.tally fieldset[hidden] { display:none; }
+.tally label { cursor:pointer; padding:8px 18px; border:2px solid var(--ink); font-weight:600; }
+.tally label:first-of-type { border-radius:8px 0 0 8px; } .tally label:last-of-type { border-radius:0 8px 8px 0; border-left:0; }
+.tally label:has(:checked) { background:var(--ink); color:var(--paper); }
+.tally label:has(:focus-visible) { outline:3px solid var(--link); outline-offset:3px; }
+.tally input { position:absolute; opacity:0; }
+.tally button { min-height:44px; padding:0; border:0; background:none; color:var(--link); text-decoration:underline;
+ text-underline-offset:3px; }
+.shelf { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,9fr); gap:8px clamp(28px,4vw,60px); padding:38px 0 8px; }
+.shelf > div { position:sticky; top:146px; align-self:start; }
+.shelf > div p { margin:6px 0 0; color:var(--quiet); line-height:1.45; max-width:26ch; }
+.shelf ul { list-style:none; margin:0; padding:0; }
+.shelf li { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,210px); gap:4px 28px; padding:16px 0 18px;
+ border-bottom:1px solid var(--line); }
+.shelf li:first-child { padding-top:0; }
+.shelf label { grid-column:1/-1; display:grid; grid-template-columns:26px 46px minmax(0,1fr); gap:0 10px; align-items:center;
+ min-height:32px; font-size:20px; line-height:1.3; cursor:pointer; }
+.shelf label b { color:var(--link); font-weight:600; }
+.shelf label span { font-weight:600; }
+.shelf label i { margin-left:8px; padding:2px 9px; border-radius:5px; background:var(--tint); color:var(--quiet); font-size:15px;
+ font-style:normal; font-weight:400; }
+.shelf li > p { margin:0; padding-left:92px; line-height:1.5; }
+.shelf li > p b { font-weight:600; }
+.shelf .where { padding:0; font-size:16px; }
+.where a { display:block; padding:2px 0; }
+input[type=checkbox] { appearance:none; flex:none; display:grid; place-content:center; width:24px; height:24px; margin:0;
+ border:2px solid var(--ink); border-radius:5px; background:var(--paper); cursor:pointer; }
+input[type=checkbox]:checked { background:var(--berry); border-color:var(--berry); }
+input[type=checkbox]:checked::after { content:""; width:12px; height:7px; margin-top:-4px; border:solid #fff;
+ border-width:0 0 3px 3px; rotate:-45deg; }
+.shelf li:has(:checked) label span { text-decoration:line-through; text-decoration-thickness:1px; }
+.tools { margin:34px 0 0; }
+
+/* The case. */
+.print { background:var(--tint); }
+.print figure { align-self:center; }
+.warn { margin:0 0 26px; padding:16px 20px; border-radius:10px; background:#171316; color:#fff; }
+.warn p { margin:0; } .warn a { color:#ff9db4; }
+.scroll { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; line-height:1.4; }
+th, td { padding:12px 20px 12px 0; text-align:start; vertical-align:top; border-bottom:1px solid var(--line); }
+th { font-weight:600; border-bottom:2px solid var(--ink); }
+td b { font-weight:600; }
+.files { margin:36px 0 48px; }
+.files td:nth-child(2), .files td:nth-child(3), .files td:last-child { white-space:nowrap; }
+.settings { margin:14px 0 0; }
+.settings div { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,5fr); gap:2px 18px; padding:12px 0;
+ border-top:1px solid var(--line); }
+.settings dt { font-weight:600; } .settings dd { margin:0; }
+.ticks { list-style:none; margin:0; padding:0; }
+.ticks label { display:grid; grid-template-columns:24px minmax(0,1fr); gap:14px; padding:12px 0; cursor:pointer;
+ border-top:1px solid var(--line); line-height:1.5; }
+.ticks b, .steps b, .plain b, .starts b { font-weight:600; }
+
+/* Eight steps, each with its picture. */
+.first { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,9fr); gap:8px clamp(28px,4vw,60px); }
+.steps { list-style:none; margin:26px 0 30px; padding:0; counter-reset:step; }
+.steps li { display:grid; grid-template-columns:minmax(0,7fr) minmax(0,5fr); gap:20px clamp(28px,5vw,64px); align-items:center;
+ padding:34px 0; border-top:1px solid var(--line); scroll-margin-top:60px; }
+.steps img { display:block; width:100%; height:auto; max-height:560px; object-fit:contain; padding:clamp(12px,2vw,28px);
+ border-radius:14px; background:var(--tint); }
+.steps h3 { display:flex; align-items:baseline; gap:14px; font-size:28px; }
+.steps h3::before { counter-increment:step; content:counter(step); color:var(--link); font-size:44px; line-height:1; }
+.steps p { margin:12px 0 0; }
+.steps .uses { padding-top:12px; border-top:1px solid var(--line); color:var(--quiet); font-size:16px; }
+.done { display:inline-flex; align-items:center; gap:12px; margin-top:12px; min-height:44px; cursor:pointer; font-weight:600; }
+.steps .pause { margin-top:16px; padding:14px 18px; border-radius:10px; background:#171316; color:#fff; }
+.pause a { color:#ff9db4; }
+details { border-top:1px solid var(--line); }
+details:last-of-type { border-bottom:1px solid var(--line); }
+summary { padding:13px 0; font-weight:600; font-size:18px; cursor:pointer; }
+summary::marker { color:var(--link); }
+details p { margin:0 0 16px; } details pre { margin:0 0 18px; }
+
+/* The wiring, on the black of the front panel. */
+.wire { background:var(--night); color:#f7eef1; }
+.wire .intro, .wire p { color:#eadde1; }
+.wire .diagram { grid-template-columns:minmax(0,7fr) minmax(0,6fr); }
+.wire figure { position:sticky; top:84px; }
+.wire svg { display:block; width:100%; height:auto; max-height:calc(100vh - 170px); min-height:420px; color:#f7eef1; }
+.wire svg text { font-size:15px; fill:#f7eef1; } .wire svg .t { font-size:18px; font-weight:600; }
+.wire svg .n { font-size:12.5px; font-weight:600; fill:#171316; }
+.wire svg rect { fill:#0c2a1b; stroke:#2b5a41; stroke-width:1.5; }
+.wire svg .w path { fill:none; stroke-width:4.5; stroke-linecap:round; }
+.wire svg .free { fill:none; stroke:#a98f4d; stroke-width:2; }
+.wire figcaption { color:#d8c6cc; }
+.wire th, .wire td { border-color:#4a3a40; padding-top:8px; padding-bottom:8px; }
+.wire th { border-bottom-color:#d8c6cc; }
+.wire h3 + table { margin-top:10px; } .wire table + p { margin:14px 0 34px; }
+.pins td:first-child { white-space:nowrap; }
+.pins i { display:inline-block; width:12px; height:12px; margin-right:12px; border-radius:50%; background:var(--wire); }
+.wire :focus-visible { outline-color:#d5f5ff; }
+
+/* Power, installation and checks. */
+.halves { margin-top:24px; }
+.halves h3 { margin-bottom:10px; } .halves p + h3 { margin-top:30px; }
+.halves > div > :first-child { margin-top:0; }
+.views { margin:44px 0 34px; align-items:end; }
+.views img { max-height:340px; object-fit:contain; }
+.views figcaption { text-align:center; }
+.install { background:var(--tint); }
+.plain { margin:0; padding-left:1.3em; } .plain li { padding:0 0 10px 6px; }
+.plain li::marker { color:var(--link); font-weight:600; }
+.install pre { margin:10px 0 18px; } .install p > code { white-space:nowrap; }
+.code { position:relative; }
+.code pre { padding-top:58px; }
+.code button { position:absolute; top:10px; right:10px; min-height:40px; padding:0 14px; border:0; border-radius:7px;
+ background:#352d31; color:#fff; }
+.starts ol { list-style:none; margin:0; padding:0; }
+.starts li { display:grid; grid-template-columns:minmax(0,230px) minmax(0,1fr); gap:20px; align-items:center; padding:0 0 18px; }
+.starts img { display:block; width:100%; height:auto; border-radius:6px; border:7px solid #02090d; }
+.starts p { margin:0; }
+
+@media (max-width:900px) {
+ .bar .wide { display:none; }
+ .opening .wrap:first-child, .two, .wire .diagram, .first { grid-template-columns:minmax(0,1fr); }
+ .opening figure img { max-height:none; }
+ .path { display:flex; flex-wrap:wrap; } .path a { flex:1 1 22%; }
+ .path a:first-child, .path a:last-child { border-radius:0; }
+ .shelf { grid-template-columns:minmax(0,1fr); gap:16px; } .shelf > div { position:static; } .shelf > div p { max-width:none; }
+ .steps li { grid-template-columns:minmax(0,1fr); }
+ .wire figure { position:static; } .wire svg { max-height:none; }
+}
+@media (max-width:600px) {
+ .path a { flex-direction:column; gap:0; padding:10px 12px; line-height:1.3; }
+ .tally { gap:4px 18px; } .tally fieldset { width:100%; } .tally fieldset label { flex:1; padding:6px 8px; text-align:center; }
+ .tally p { margin:0; } .tally button { margin-left:auto; }
+ .shelf li { grid-template-columns:minmax(0,1fr); } .shelf li > p, .shelf .where { padding-left:36px; }
+ .shelf label { grid-template-columns:26px auto minmax(0,1fr); }
+ .shelf label b::after { content:" ×"; }
+ .shelf label { align-items:start; }
+ .settings div { grid-template-columns:minmax(0,1fr); }
+ .starts li { grid-template-columns:minmax(0,1fr); gap:10px; }
+ .files thead { display:none; }
+ .files tr { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 14px; padding:14px 0; border-bottom:1px solid var(--line); }
+ .files td { padding:0; border:0; }
+ .files td:nth-child(2) { text-align:end; } .files td:nth-child(2):not(.or)::before { content:"Print "; }
+ .files td:nth-child(4) { grid-column:1/-1; }
+ .files td:nth-child(3) { order:5; } .files td:last-child { order:6; text-align:end; }
+ .ports td, .ports th { padding-right:12px; }
+}
+@media print {
+ :root { color-scheme:light; --paper:#fff; }
+ body { font-size:10.5pt; line-height:1.4; }
+ .opening, .wire, .print, .install { background:none; color:#000; }
+ .opening .wrap:first-child { grid-template-columns:1fr 1fr; padding:0; } .opening h1 { font-size:30pt; }
+ .path, .go, .code button, .tally fieldset, #clear { display:none; }
+ .tally, .shelf > div, .wire figure { position:static; }
+ section.part { padding:18pt 0 0; } .part h2 { break-after:avoid; font-size:20pt; }
+ .part .intro { font-size:12pt; margin:6pt 0 12pt; }
+ .shelf { display:block; padding:10pt 0 0; } .shelf > div { break-after:avoid; padding-bottom:6pt; }
+ h3 { break-after:avoid; } .print figure img { max-height:210pt; width:auto; }
+ .shelf li, .steps li, tr, .ticks li, .starts li { break-inside:avoid; }
+ .shelf li { padding:6pt 0; } .shelf label { font-size:12pt; min-height:0; }
+ .shelf .where a { font-size:9pt; }
+ .steps li { grid-template-columns:2fr 3fr; padding:10pt 0; } .steps img { max-height:170pt; padding:0; background:none; }
+ .steps h3 { font-size:15pt; } .steps h3::before { font-size:22pt; }
+ .warn, .steps .pause { background:none; color:#000; border:1.5pt solid #000; } .warn a, .pause a { color:#000; }
+ .wire { break-before:page; } .wire .diagram { grid-template-columns:1fr 1fr; gap:20pt; }
+ .wire th, .wire td { padding:3pt 8pt 3pt 0; } .wire table + p { margin:8pt 0 14pt; } .wire .intro, .wire p, .wire figcaption { color:#000; }
+ .wire svg { max-height:none; print-color-adjust:exact; background:#171316; border-radius:8pt; }
+ .pins i { print-color-adjust:exact; } .wire th, .wire td { border-color:#bbb; }
+ pre { background:none; color:#000; border:1pt solid #999; white-space:pre-wrap; } .code pre { padding-top:12pt; }
+ input[type=checkbox] { print-color-adjust:exact; }
+ .starts img, .how img { print-color-adjust:exact; }
+}

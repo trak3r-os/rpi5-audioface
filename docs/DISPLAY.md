@@ -2,7 +2,7 @@
 
 A 128×64 OLED, a rotary encoder with a push button, and two more buttons control rpi-audio without a host: pick a preset, choose which device feeds which, mute, set levels. The display is one more client of the service. It sends the same commands as the command line and the MIDI control port (`docs/MIDI.md`), so the audio never depends on it, and everything keeps working with no display attached.
 
-For a new assembly, start with the [bill of materials and illustrated build steps](MANUAL.md#16-build-your-own-device). They cover the complete Pi/DAC/panel, power/data splitter, GPIO wiring and first-start checks. This page documents the display implementation and configurable pins.
+For a new assembly, start with the [build guide](https://o3chords.com/rpi-audio/build/): parts, a printed case, a picture of each step, wiring and first start. [Chapter 16 of the manual](MANUAL.md#16-build-your-own-device) is the reference behind it. This page documents the display implementation and configurable pins.
 
 **Status:** the panel (OLED, encoder, PUSH and BACK) was checked physically. CONFIRM is on GPIO 5 by default; its physical confirmation is still pending, and PUSH does the same thing everywhere. The [illustrated user guide](MANUAL.md) explains how to use it step by step. `tools/ui-sim.py` plays the interface in a terminal, and `tools/ui-shots.py OUTDIR` draws every screen to PNG; neither needs hardware.
 
@@ -82,7 +82,7 @@ The pins are the ones the same board used with MiniDexed on a Raspberry Pi 3B, r
 | Board pin | Raspberry Pi pin | MiniDexed setting |
 |---|---|---|
 | VCC | 1 (3.3 V; not 5 V: the buttons may be pulled up to VCC) | |
-| GND | 6 | |
+| GND | 6, or 9 in the [printed case](../hardware/enclosure/README.md), where pin 6 goes to the DAC | |
 | SDA | 3 (GPIO 2) | I2C bus 1 |
 | SCL | 5 (GPIO 3) | I2C bus 1 |
 | TRA | 11 (GPIO 17) | `EncoderPinClock` (the board's TRA/TRB order is a guess: swapping them only reverses the turning direction) |
@@ -91,7 +91,7 @@ The pins are the ones the same board used with MiniDexed on a Raspberry Pi 3B, r
 | CONFIRM | 29 (GPIO 5) | `ButtonPinSelect` (MiniDexed used GPIO 23, pin 16) |
 | BACK | 31 (GPIO 6) | `ButtonPinBack` (MiniDexed used GPIO 24, pin 18) |
 
-The OLED is an **SH1106**, 128×64, at I2C address **0x3C** (`SH1106LCDI2CAddress=0x3C` in the same file), not an SSD1306. The pHAT DAC is on I2S (`SoundDevice=i2s`) and uses GPIO 18, 19 and 21, so there is no conflict. Its header is soldered from below: the wires go to the pads on top. Enabling I2C and the pHAT needs `dtparam=i2c_arm=on` and `dtoverlay=hifiberry-dac` in the boot config and a reboot.
+The OLED is an **SH1106**, 128×64, at I2C address **0x3C** (`SH1106LCDI2CAddress=0x3C` in the same file), not an SSD1306. The pHAT DAC is on I2S (`SoundDevice=i2s`) and uses GPIO 18, 19 and 21, so there is no conflict. In the reference unit the DAC sits on the Pi and its header is soldered from below: the wires go to the pads on top. In the printed case it lies beside the Pi, so the wires go straight to the Pi's pins. Enabling I2C and the pHAT needs `dtparam=i2c_arm=on` and `dtoverlay=hifiberry-dac` in the boot config and a reboot.
 
 ## The service
 

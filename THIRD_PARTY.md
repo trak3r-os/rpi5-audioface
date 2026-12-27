@@ -37,7 +37,14 @@ Reused code keeps its own licence. Everything else in the repository is GPL-3.0-
 
 - Copyright (c) 2009-2011 Accademia di Belle Arti di Urbino and students of MA course of Visual design.
 - `tools/hosts/akai-force-panel/fonts/`, with `OFL.txt`; copied from sd88me's `tools/html_art/fonts/`.
-- Also embedded, unchanged, in the web pages `docs/index.html` and `docs/manual/index.html`, and drawn in the README's
-  banner.
+- Also embedded, unchanged, in the web pages `docs/index.html`, `docs/manual/index.html` and `docs/build/index.html`,
+  shipped as files with their copy for the web (`tools/build-manual.py --site`, with `OFL.txt`), and drawn in the
+  README's banner.
 - Used to bake the static labels into the skin images and to draw the desktop previews. MPC's own live labels use the
   same face. The fonts are not shipped in the plugin package; its `notices/` folder carries the OFL text.
+
+## Printed case (`hardware/enclosure/`)
+
+- Original design, GPL-3.0-or-later. The display module's outline, mounting holes and window were measured on the
+  module's own case (`oled_ec11_encoder_case`), whose files are not included. The boards' sizes come from the makers'
+  drawings listed in its `README.md`.

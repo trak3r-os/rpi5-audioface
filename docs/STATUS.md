@@ -1,4 +1,13 @@
-# Estado: 2026-12-26
+# Estado: 2026-12-27
+
+## Actualización del 27 de diciembre: vídeo nuevo, caja en el repo y web en o3chords.com
+
+- [repo] **Vídeo regenerado con las pantallas nuevas** (`tools/video/`), a petición del usuario: 1 min 43 s, 25 fps. Las pantallas las dibuja la interfaz de verdad (`screens.py`), no se imitan. Corregido lo que decía mal el anterior: 8 cables MIDI, escenas, nombres de los modos, soldadura y hosts probados. Salidas en `out/video/` (ignorado) y en la web (`media/`): MP4 1080p y 720p, WebM y subtítulos. Comprobados formato, duración, volumen máximo (−2,6 dB) y descodificación.
+- [repo] **La caja impresa entra en el repo** (`hardware/enclosure/`): STL, fuente de OpenSCAD y README con tornillería, montaje, cables y lo que hay que medir antes. Es la v9 que tenía el usuario. Los once STL se volvieron a exportar desde la fuente y dan los mismos triángulos. **Nadie la ha impreso**, y varias medidas salen de fotos.
+- [repo] **Guía de construcción** (`docs/build/`): lista de piezas que se puede marcar, impresión, montaje en ocho pasos con imagen, cableado, instalación y comprobación. Las imágenes son renders.
+- [ext] **La web es ahora o3chords.com**, la portada común de tres proyectos (o3Chords, rpi-audio y zero-synth), a petición del usuario. Las páginas de rpi-audio están en `o3chords.com/rpi-audio/`, `/manual/` y `/build/`. Se generan aquí y se copian al repo `trak3r-os/o3chords-web`: `python3 tools/build-manual.py --site RUTA/o3chords-web/rpi-audio`. Esa orden no toca `media/` (vídeo) ni `case/` (renders), que solo están en el repo de la web. Subir a `main` de ese repo publica en un minuto. **Ya no hace falta encender GitHub Pages en este repo.**
+- [repo] 637 tests pasan y 13 se saltan.
+- **Sin comprobar:** nadie ha escuchado la música del vídeo; otros navegadores y un móvil de verdad; ningún cambio de hoy se ha instalado en la Pi (no hacía falta: el software de la Pi no ha cambiado).
 
 ## Actualización del 26 de diciembre: interfaz nueva de la pantalla
 
@@ -8,11 +17,11 @@
 - [Pi] **Instalación durable hecha** (22:41–22:44), a petición del usuario: dos reinicios, con el host sin transmitir antes de cada uno (`host_playback_rate` y `host_capture_rate` a 0), y `tools/deploy.sh --enable --host akai-force --hat --read-only` en medio, con la raíz en ext4. Tras el segundo: raíz otra vez en `overlay`, `/boot/firmware` en solo lectura, `rpi-audio-ui`, `rpi-audiod`, `rpi-audio-gadget` y `rpi-audio-persist-restore` activos y sin reinicios, versión `0.1.0 (d206f56)`, el mismo `ui.py` que el repo, «display ready» en el log, escena 3 y 12 rutas intactas, y los ficheros de estado con los mismos hashes que antes. El gadget estaba «not attached»: la Force no estaba conectada.
 - [Pi] `systemctl --failed` lista `systemd-remount-fs.service` («Remount Root and Kernel File Systems»). Motivo: intenta remontar `/`, y un overlay no admite cambios al remontar («overlay: No changes allowed in reconfigure»). La raíz está montada en lectura y escritura sobre RAM, y los servicios de audio y de la pantalla están activos.
 - **Sin comprobar:** cómo se ve y se maneja en el panel físico (lo tiene que decir el usuario), los medidores con señal, y el sonido con la Force después de la reinstalación (no estaba conectada).
-- [repo] **Manual ilustrado** (`docs/MANUAL.md`, `docs/manual/`) reescrito con las pantallas nuevas y regenerado con `tools/build-manual.py`. El vídeo de `tools/video/` no se ha regenerado: enseña las viejas.
+- [repo] **Manual ilustrado** (`docs/MANUAL.md`, `docs/manual/`) reescrito con las pantallas nuevas y regenerado con `tools/build-manual.py`. El vídeo de `tools/video/` se regeneró el 27 de diciembre.
 - [repo] **Página web renovada**, a petición del usuario. Son dos páginas, cada una un solo fichero que funciona sin red: la portada (`docs/index.html`), con el panel manejable, y la guía (`docs/manual/index.html`), con buscador y capítulo marcado. Las plantillas están en `tools/manual/` y las genera `tools/build-manual.py`. El panel no imita la interfaz: `tools/ui-demo.py` ejecuta la de verdad contra un equipo inventado, gira y pulsa todo lo que se puede y guarda cada imagen y adónde lleva cada control (5.705 momentos, 295 KB); la página solo sigue ese grafo. Donde la demo no sigue (modo de audio, setups del host, conexiones de red) lo dice.
 - [repo] README: cabecera y diagramas nuevos, y corregido lo que seguía diciendo Pi 4 y 4 cables MIDI (son 8, `config/gadget.env`).
 - [repo] Comprobado en Chromium sin ventana: teclado, ratón, rueda, los cuatro recorridos guiados, sin errores de JavaScript ni desbordes entre 360 y 1440 px, en claro y en oscuro. 629 tests pasan y 13 se saltan. **Sin comprobar:** otros navegadores y un móvil de verdad.
-- **Sin publicar:** GitHub Pages está apagado. Para tener la web en `trak3r-os.github.io/rpi5-audioface/` hay que elegir en los ajustes del repo la rama `main` y la carpeta `/docs`.
+- Publicada el 27 de diciembre en o3chords.com/rpi-audio, no en GitHub Pages.
 - Herramientas: `tools/ui-shots.py DIR` dibuja todas las pantallas (`--tour`, las principales; `--status FICHERO`, con un estado real).
 
 ## Actualización del 26 de diciembre: sin audio por auriculares ni salida principal de la Force con la tarjeta rpi

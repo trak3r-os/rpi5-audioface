@@ -1,25 +1,30 @@
-"""Drawing kit for the overview video: an antialiased 1920x1080 canvas with a transform stack, easing helpers,
-animated cables with travelling signal pulses, and the device illustrations (all drawn here, no photos).
+"""Drawing kit for the overview film: an antialiased 1920x1080 canvas with a transform stack, easing helpers, cables
+with the signal moving inside, the front panel, and the gear (all drawn here, no photos).
 
-Everything is drawn at S times the output size and reduced, which gives smooth edges with plain Pillow.
-Coordinates are "logical" pixels of a 1920x1080 frame; `Cv.at()` pushes a translate/scale/opacity so an
-illustration can be drawn around (0, 0) and popped in at any position and size.
+Everything is drawn at S times the output size and reduced, which gives smooth edges with plain Pillow. Coordinates are
+pixels of a 1920x1080 frame; `Cv.at()` pushes a translation, a scale and an opacity, so that a drawing made around
+(0, 0) can be shown at any place and size.
+
+The colours, the front panel and the lettering are those of the project's web pages (tools/manual/*.css). The letters
+are Titillium Web, under the SIL Open Font License 1.1: tools/hosts/akai-force-panel/fonts/OFL.txt.
 """
 import math
 from contextlib import contextmanager
-from pathlib import Path
+from functools import cache
+from pathlib import Path as File
 
-from PIL import Image, ImageDraw, ImageFont
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 W, H, S = 1920, 1080, 2
-FONT_DIR = Path("/usr/share/fonts/truetype/dejavu")
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = File(__file__).resolve().parents[2]
+TITILLIUM = ROOT / "tools/hosts/akai-force-panel/fonts"
+DEJAVU = File("/usr/share/fonts/truetype/dejavu")
 
-PAPER, INK, MUTED, LINE, WHITE = "#f4f7fb", "#17304a", "#4d6178", "#cfdbe8", "#ffffff"
-NIGHT, NAVY = "#10243a", "#17304a"
-TEAL, BLUE, PURPLE, AMBER, RED, GREEN = "#0e9f8e", "#3b82f6", "#8b6fd6", "#e08a2e", "#d64545", "#22a06b"
-IN_C, OUT_C, MIDI_C, CTRL_C, PINK = "#14b8a6", "#3b82f6", "#a855f7", "#f59e0b", "#ec4899"
-CABLE, CABLE_EDGE = "#aebfd1", "#8497ad"
+BERRY, WINE, NIGHT, BOARD = "#b3123f", "#8d0c30", "#140a0e", "#171316"
+PAPER, TINT, LINE, INK, QUIET, WHITE = "#ffffff", "#f7edf0", "#e6d5da", "#1c1115", "#66535a", "#ffffff"
+GOLD, BRASS, ICE, ROSE, GLASS = "#dcb75f", "#b98a2c", "#d5f5ff", "#ffd3de", "#02090d"
+METAL, STEEL, KEYCAP = "#cfc8cb", "#8d8589", "#352d31"
 
 
 # ------------------------------------------------------------------------------------------------ easing
@@ -42,10 +47,9 @@ def e_io(p):
     return p * p * (3 - 2 * p)
 
 
-def e_back(p, s=1.7):
-    """Ease-out with a small overshoot: 0 to 1, peaking near 1.1."""
-    p = clamp(p)
-    q = p - 1
+def e_back(p, s=1.4):
+    """Ease-out with a small overshoot."""
+    q = clamp(p) - 1
     return 1 + (s + 1) * q ** 3 + s * q ** 2
 
 
@@ -66,7 +70,13 @@ def mix(c1, c2, a):
 
 # ------------------------------------------------------------------------------------------------ canvas
 
-_PIC_CACHE = {}
+@cache
+def blurred(w, h, r, blur):
+    """The soft shadow of a rounded box, an eighth of its size."""
+    pad = blur * 2
+    small = Image.new("L", (max(1, (w + 2 * pad) // 8), max(1, (h + 2 * pad) // 8)))
+    ImageDraw.Draw(small).rounded_rectangle([pad / 8, pad / 8, (pad + w) / 8, (pad + h) / 8], r / 8, fill=255)
+    return small.filter(ImageFilter.GaussianBlur(blur / 16))
 
 
 class Cv:
@@ -100,100 +110,90 @@ class Cv:
         return ((self.ox + x * self.k) * S, (self.oy + y * self.k) * S)
 
     def lw(self, w):
-        return max(1, round(w * self.k * S))
+        return max(1, round(w * abs(self.k) * S))
+
+    def box(self, x0, y0, x1, y1):
+        """Two corners in canvas pixels, in order: a negative scale turns a drawing half way round."""
+        (a, b), (c, d) = self.px(x0, y0), self.px(x1, y1)
+        return [min(a, c), min(b, d), max(a, c), max(b, d)]
 
     # primitives -----------------------------------------------------------------------------------
     def rect(self, x0, y0, x1, y1, fill=None, outline=None, r=0, w=2):
         r = max(0, min(r, (x1 - x0) / 2, (y1 - y0) / 2))
-        (a, b), (c, d) = self.px(x0, y0), self.px(x1, y1)
-        self.d.rounded_rectangle([a, b, c, d], r * self.k * S, fill=self.col(fill) if fill else None,
+        self.d.rounded_rectangle(self.box(x0, y0, x1, y1), r * abs(self.k) * S, fill=self.col(fill) if fill else None,
                                  outline=self.col(outline) if outline else None, width=self.lw(w))
 
+    def shadow(self, x0, y0, x1, y1, r=20, blur=40, dy=22, alpha=0.35):
+        k = abs(self.k) * S
+        w, h, b = (max(8, round(v * k)) for v in (x1 - x0, y1 - y0, blur))
+        mask = blurred(w, h, round(r * k), b)
+        size = (w + 4 * b, h + 4 * b)
+        X, Y = self.box(x0, y0, x1, y1)[:2]
+        Y += dy * k
+        mask = mask.resize(size, Image.Resampling.BILINEAR).point([round(v * alpha * self.a) for v in range(256)])
+        self.im.paste("#000000", (round(X) - 2 * b, round(Y) - 2 * b), mask)
+
     def circle(self, x, y, r, fill=None, outline=None, w=2):
-        (a, b), (c, d) = self.px(x - r, y - r), self.px(x + r, y + r)
-        self.d.ellipse([a, b, c, d], fill=self.col(fill) if fill else None,
+        self.d.ellipse(self.box(x - r, y - r, x + r, y + r), fill=self.col(fill) if fill else None,
                        outline=self.col(outline) if outline else None, width=self.lw(w))
 
     def arc(self, x, y, r, a0, a1, color, w=6):
         (a, b), (c, d) = self.px(x - r, y - r), self.px(x + r, y + r)
         self.d.arc([a, b, c, d], a0, a1, fill=self.col(color), width=self.lw(w))
 
+    def pie(self, x, y, r, a0, a1, fill):
+        (a, b), (c, d) = self.px(x - r, y - r), self.px(x + r, y + r)
+        self.d.pieslice([a, b, c, d], a0, a1, fill=self.col(fill))
+
     def poly(self, pts, fill):
         self.d.polygon([self.px(x, y) for x, y in pts], fill=self.col(fill))
 
     def line(self, pts, color, w=6, caps=True):
         P = [self.px(x, y) for x, y in pts]
-        self.d.line(P, fill=self.col(color), width=self.lw(w), joint="curve")
+        if len(P) > 6 and caps:       # a curve: its outline, as thick lines of many pieces leave cracks
+            half = w * abs(self.k) * S / 2
+            self.d.polygon(aside(P, half) + aside(P, -half)[::-1], fill=self.col(color))
+        else:
+            self.d.line(P, fill=self.col(color), width=self.lw(w), joint="curve")
         if caps:
-            rr = w * self.k * S / 2
+            rr = w * abs(self.k) * S / 2
             for x, y in (P[0], P[-1]):
                 self.d.ellipse([x - rr, y - rr, x + rr, y + rr], fill=self.col(color))
 
     def font(self, size, bold=False, mono=False):
         key = (max(1, round(size)), bold, mono)
         if key not in Cv._fonts:
-            name = ("DejaVuSansMono" if mono else "DejaVuSans") + ("-Bold" if bold else "") + ".ttf"
-            Cv._fonts[key] = ImageFont.truetype(str(FONT_DIR / name), key[0])
+            path = DEJAVU / "DejaVuSansMono.ttf" if mono else \
+                TITILLIUM / f"TitilliumWeb-{'SemiBold' if bold else 'Regular'}.ttf"
+            Cv._fonts[key] = ImageFont.truetype(str(path), key[0])
         return Cv._fonts[key]
 
     def tw(self, s, size, bold=False, mono=False):
-        """Width of a string in logical pixels at the given size (ignores the current scale)."""
+        """Width of a string at the given size (ignores the current scale)."""
         return self.font(size * S, bold, mono).getlength(s) / S
 
-    def text(self, x, y, s, size=40, color=INK, bold=False, mono=False, anchor="la"):
-        self.d.text(self.px(x, y), s, font=self.font(size * self.k * S, bold, mono), fill=self.col(color), anchor=anchor)
+    def text(self, x, y, s, size=48, color=INK, bold=False, mono=False, anchor="ls"):
+        """`y` is the baseline, or the middle of the small letters with an anchor that ends in "m"."""
+        if anchor[1] == "m":
+            anchor, y = anchor[0] + "s", y + size * 0.3
+        self.d.text(self.px(x, y), s, font=self.font(size * self.k * S, bold, mono), fill=self.col(color),
+                    anchor=anchor)
 
-    def wrap(self, s, size, maxw, bold=False, mono=False):
-        lines = []
-        for para in s.split("\n"):
-            cur = ""
-            for word in para.split(" "):
-                trial = (cur + " " + word).strip()
-                if cur and self.tw(trial, size, bold, mono) > maxw:
-                    lines.append(cur)
-                    cur = word
-                else:
-                    cur = trial
-            lines.append(cur)
-        return lines
-
-    def para(self, x, y, s, size=40, color=MUTED, maxw=600, bold=False, gap=1.32, anchor="la"):
-        for line in self.wrap(s, size, maxw, bold):
-            self.text(x, y, line, size, color, bold, anchor=anchor)
-            y += size * gap
-        return y
-
-    def pill(self, cx, cy, s, size=40, fill=TEAL, color=WHITE, padx=28, bold=True):
-        w = self.tw(s, size, bold) + 2 * padx
-        h = size * 1.5
-        self.rect(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, fill=fill, r=h / 2)
-        self.text(cx, cy + size * 0.02, s, size, color, bold, anchor="mm")
-        return w
-
-    def card(self, x0, y0, x1, y1, fill=WHITE, edge=LINE, r=26):
-        self.rect(x0 + 4, y0 + 8, x1 + 4, y1 + 8, fill=mix("#9fb3c8", self.bg, 0.22), r=r)
-        self.rect(x0, y0, x1, y1, fill=fill, outline=edge, r=r, w=2)
-
-    def pic(self, img, x, y, w, src=None, border=None, r=0, bw=5, cache=True):
-        """Paste a PIL image with its top-left at (x, y), w logical pixels wide. Returns the height."""
-        im = img.crop(src) if src else img
-        h = w * im.height / im.width
-        wp, hp = max(1, round(w * self.k * S)), max(1, round(h * self.k * S))
-        key = (id(img), wp, hp)
-        if cache and not src and key in _PIC_CACHE:
-            rs = _PIC_CACHE[key]
-        else:
-            rs = im.resize((wp, hp), Image.Resampling.BICUBIC)
-            if cache and not src:
-                _PIC_CACHE[key] = rs
-        X, Y = self.px(x, y)
-        if self.a < 0.999:
-            self.im.paste(rs, (round(X), round(Y)), Image.new("L", rs.size, int(255 * self.a)))
-        else:
-            self.im.paste(rs, (round(X), round(Y)))
-        if border:
-            self.d.rounded_rectangle([X - 1, Y - 1, X + wp + 1, Y + hp + 1], r * self.k * S, outline=self.col(border),
-                                     width=self.lw(bw))
+    def pic(self, img, x, y, w, smooth=True, r=0):
+        """Paste an image with its corner at (x, y), w wide. Returns its height."""
+        h = w * img.height / img.width
+        (a, b), (c, d) = self.px(x, y), self.px(x + w, y + h)
+        a, b, c, d = round(a), round(b), round(c), round(d)
+        if c <= a or d <= b:
+            return h
+        made = img.resize((c - a, d - b), Image.Resampling.BICUBIC if smooth else Image.Resampling.NEAREST)
+        mask = None
+        if self.a < 0.999 or r:
+            mask = Image.new("L", made.size, 0 if r else round(255 * self.a))
+            if r:
+                ImageDraw.Draw(mask).rounded_rectangle([0, 0, made.width - 1, made.height - 1], r * self.k * S,
+                                                       fill=round(255 * self.a))
+        self.im.paste(made, (a, b), mask)
         return h
 
     def done(self):
@@ -202,37 +202,16 @@ class Cv:
 
 # ------------------------------------------------------------------------------------------------ cables
 
-def rounded(pts, r, n=8):
-    if len(pts) < 3 or r <= 0:
-        return [tuple(p) for p in pts]
-    pts = [pts[0]] + [q for k, q in enumerate(pts[1:], 1) if math.dist(q, pts[k - 1]) > 1e-6]
-    if len(pts) < 3:
-        return [tuple(q) for q in pts]
-    out = [tuple(pts[0])]
-    for i in range(1, len(pts) - 1):
-        a, p, b = pts[i - 1], pts[i], pts[i + 1]
-        la, lb = math.dist(a, p), math.dist(p, b)
-        rr = min(r, la / 2, lb / 2)
-        s = (p[0] + (a[0] - p[0]) * rr / la, p[1] + (a[1] - p[1]) * rr / la)
-        e = (p[0] + (b[0] - p[0]) * rr / lb, p[1] + (b[1] - p[1]) * rr / lb)
-        for j in range(n + 1):
-            u = j / n
-            out.append(((1 - u) ** 2 * s[0] + 2 * u * (1 - u) * p[0] + u * u * e[0],
-                        (1 - u) ** 2 * s[1] + 2 * u * (1 - u) * p[1] + u * u * e[1]))
-    out.append(tuple(pts[-1]))
-    return out
-
-
-def bezier(p0, p1, p2, p3, n=40):
+def bezier(p0, p1, p2, p3, n=48):
     return [tuple((1 - u) ** 3 * a + 3 * u * (1 - u) ** 2 * b + 3 * u * u * (1 - u) * c + u ** 3 * d
                   for a, b, c, d in zip(p0, p1, p2, p3)) for u in (i / n for i in range(n + 1))]
 
 
 class Path:
-    """A polyline with rounded corners that knows its length and can be sampled."""
+    """A polyline that knows its length, so that a part of it can be drawn."""
 
-    def __init__(self, pts, r=40):
-        self.p = pts if r is None else rounded(pts, r)
+    def __init__(self, pts):
+        self.p = [tuple(p) for p in pts]
         self.cum = [0.0]
         for a, b in zip(self.p, self.p[1:]):
             self.cum.append(self.cum[-1] + math.dist(a, b))
@@ -240,293 +219,412 @@ class Path:
 
     def at(self, d):
         d = clamp(d, 0, self.L)
-        for i in range(1, len(self.cum)):
-            if self.cum[i] >= d:
-                a, b = self.p[i - 1], self.p[i]
-                seglen = max(1e-6, self.cum[i] - self.cum[i - 1])
-                u = (d - self.cum[i - 1]) / seglen
-                return (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u,
-                        (b[0] - a[0]) / seglen, (b[1] - a[1]) / seglen)
-        x, y = self.p[-1]
-        return x, y, 1.0, 0.0
+        i = next((n for n in range(1, len(self.cum)) if self.cum[n] >= d), len(self.cum) - 1)
+        a, b = self.p[i - 1], self.p[i]
+        u = (d - self.cum[i - 1]) / max(1e-6, self.cum[i] - self.cum[i - 1])
+        return (a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u)
 
-    def upto(self, prog):
-        d = self.L * clamp(prog)
-        pts = [self.p[0]]
-        for i in range(1, len(self.p)):
-            if self.cum[i] <= d:
-                pts.append(self.p[i])
-            else:
-                x, y, _, _ = self.at(d)
-                pts.append((x, y))
-                break
-        return pts
+    def part(self, d0, d1):
+        return [self.at(d0), *(p for p, d in zip(self.p, self.cum) if d0 < d < d1), self.at(d1)]
 
 
-def cable(c, path, prog=1.0, color=CABLE, edge=CABLE_EDGE, w=12):
-    if prog <= 0.001:
+def across(a, b, bend=0.5):
+    """A cable that leaves and arrives level, as on the web page."""
+    dx = (b[0] - a[0]) * bend
+    return Path(bezier(a, (a[0] + dx, a[1]), (b[0] - dx, b[1]), b))
+
+
+def upright(a, b, bend=0.5):
+    """The same, for one that leaves and arrives from above or below."""
+    dy = (b[1] - a[1]) * bend
+    return Path(bezier(a, (a[0], a[1] + dy), (b[0], b[1] - dy), b))
+
+
+def wire(c, path, prog=1.0, t=0.0, flow=1.0, color=BERRY, inside=WHITE, w=16, speed=190.0, both=False, gap=62.0):
+    """A cable, drawn up to `prog`, with the signal moving inside it: from its start to its end, or backwards with a
+    negative speed; `both` puts one lane each way."""
+    if prog <= 0.002:
         return
-    pts = path.upto(prog)
-    c.line(pts, edge, w + 5)
-    c.line(pts, color, w)
-
-
-def pulses(c, path, t, color, amp=1.0, prog=1.0, speed=300.0, gap=190.0, rev=False, r=11, off=0.0, glyph=None):
-    """Signal dots travelling along a cable. rev flows from the end back to the start."""
-    if amp <= 0.01 or prog < 0.999 and rev:
+    end = path.L * clamp(prog)
+    c.line(path.part(0, end), color, w)
+    if flow <= 0.01:
         return
-    n = int(path.L // gap) + 2
-    cyc = n * gap
-    for i in range(n):
-        d = (t * speed + i * gap) % cyc
-        if d > path.L * prog:
-            continue
-        al = min(1.0, d / 50, (path.L * prog - d) / 50) * amp
-        x, y, dx, dy = path.at(path.L - d if rev else d)
-        x, y = x - dy * off, y + dx * off
-        if glyph:
-            c.text(x, y, glyph, 50, mix(color, c.bg, al), True, anchor="mm")
-        else:
-            c.circle(x, y, r * 2.1 * al, fill=mix(color, c.bg, 0.26 * al))
-            c.circle(x, y, r * al, fill=color if al > 0.99 else mix(color, c.bg, al))
+    ink, dash = mix(inside, color, flow), gap * 0.34
+    for lane in ((-1, 1) if both else (0,)):
+        way = speed * (lane or 1)
+        d = (t * way) % gap - gap
+        while d < end:
+            d0, d1 = max(d, 3), min(d + dash, end - 3)
+            if d1 - d0 > 2:
+                pts = path.part(d0, d1)
+                if lane:
+                    pts = aside(pts, lane * w * 0.22)
+                c.line(pts, ink, w * (0.2 if lane else 0.3))
+            d += gap
 
 
-def ring(c, x, y, r, t, t0, color=CTRL_C, dur=0.9):
-    p = seg(t, t0, t0 + dur)
-    if 0 < p < 1:
-        c.circle(x, y, r * (0.8 + 0.9 * e_out(p)), outline=mix(color, c.bg, 1 - p), w=7)
+def aside(pts, off):
+    """The same line, `off` to its side."""
+    out = []
+    for i, (x, y) in enumerate(pts):
+        (xa, ya), (xb, yb) = pts[max(i - 1, 0)], pts[min(i + 1, len(pts) - 1)]
+        n = math.hypot(xb - xa, yb - ya) or 1
+        out.append((x - (yb - ya) / n * off, y + (xb - xa) / n * off))
+    return out
 
 
-# ------------------------------------------------------------------------------------------------ illustrations
-# Each draws around (0, 0) at scale 1; `t` is seconds for the little idle animations.
-
-def knob(c, x, y, r, ang, body="#2b2f36", notch="#e2e8f0"):
-    c.circle(x, y, r, fill=body, outline="#0e1218", w=2)
-    c.line([(x + r * 0.25 * math.cos(ang), y + r * 0.25 * math.sin(ang)),
-            (x + r * 0.85 * math.cos(ang), y + r * 0.85 * math.sin(ang))], notch, max(2, r * 0.2), caps=True)
-
-
-WHITE_KEY_BLACK = (0, 1, 3, 4, 5)
+def plug(c, x, y, way="right", body=BOARD, s=1.0):
+    """The end of a USB cable, with its tip at (x, y)."""
+    dx, dy = {"right": (1, 0), "left": (-1, 0), "down": (0, 1), "up": (0, -1)}[way]
+    with c.at(x, y, s):
+        for a, b, half, fill in ((-18, 0, 9, METAL), (-62, -18, 15, body)):
+            xs, ys = sorted((dx * a, dx * b)), sorted((dy * a, dy * b))
+            c.rect(xs[0] - half * abs(dy), ys[0] - half * abs(dx), xs[1] + half * abs(dy), ys[1] + half * abs(dx), fill,
+                   r=5)
 
 
-def keys(c, x0, y0, x1, y1, t, n, press=True):
-    """A strip of piano keys with one key animated."""
-    kw = (x1 - x0) / n
-    lit = int(t * 2.2) % n if press else -1
-    for i in range(n):
-        c.rect(x0 + i * kw, y0, x0 + (i + 1) * kw, y1, fill="#a7f3d0" if i == lit else "#f1f5f9", outline="#94a3b8", w=1)
-    for i in range(n - 1):
-        if i % 7 in WHITE_KEY_BLACK:
-            c.rect(x0 + (i + 1) * kw - kw * 0.3, y0, x0 + (i + 1) * kw + kw * 0.3, y0 + (y1 - y0) * 0.6, fill="#1f2937", r=2)
+# ------------------------------------------------------------------------------------------------ the front panel
+
+@cache
+def cap(size):
+    """The top of the knob: light falling from one side."""
+    y, x = np.mgrid[0:size, 0:size] / max(1, size - 1)
+    p = ((x + y) / 2)[..., None]
+    top, low = np.array(rgb("#f4f1f3")), np.array(rgb("#b9b2b5"))
+    return Image.fromarray((top * (1 - p) + low * p).astype("uint8"))
 
 
-def pi5(c, t=0.0):
-    PCB, PCB_D, HOLE = "#23a05f", "#17794a", "#d9efe3"
-    c.rect(-190, -125, 190, 125, PCB, PCB_D, r=18, w=4)
-    for x, y in ((-166, -101), (166, -101), (-166, 101), (166, 101)):
-        c.circle(x, y, 8, HOLE, PCB_D)
-    c.rect(-120, -119, 100, -91, "#1b2733", r=4)
-    for i in range(20):
-        c.circle(-112 + i * 11, -111, 2.7, "#e7c35b")
-        c.circle(-112 + i * 11, -99, 2.7, "#e7c35b")
-    c.rect(-72, -36, 12, 44, "#c7d0d9", "#8b97a4", r=8, w=2)
-    c.rect(-62, -26, 2, 34, "#9aa6b3", r=5)
-    c.text(-30, 4, "Pi 5", 26, "#243447", True, anchor="mm")
-    c.rect(44, -34, 98, 6, "#222d3a", r=4)
-    c.rect(-132, -30, -88, 22, "#222d3a", r=4)
-    c.rect(130, -118, 206, -60, "#c9d2db", "#8b97a4", r=6, w=2)
-    c.rect(170, -108, 200, -70, "#1b2733", r=3)
-    for y0, y1, wins in ((-46, 0, (-34, -12)), (10, 56, (22, 44))):
-        c.rect(130, y0, 206, y1, "#c9d2db", "#8b97a4", r=6, w=2)
-        for j, wy in enumerate(wins):
-            c.rect(152, wy - 8, 204, wy + 8, "#2f6fd6" if j == 0 else "#1b2733", r=3)
-    c.rect(-206, 44, -168, 76, "#c9d2db", "#8b97a4", r=12, w=2)
-    c.rect(-200, 54, -174, 66, "#1b2733", r=5)
-    c.circle(-150, 100, 5, "#ff4d4d")
-    c.circle(-134, 100, 5, "#7CFC9A" if int(t * 4) % 3 else "#2b6b3c")
+@cache
+def disc(size):
+    big = Image.new("L", (size * 2, size * 2))
+    ImageDraw.Draw(big).ellipse([0, 0, size * 2 - 1, size * 2 - 1], fill=255)
+    return big.reduce(2)
 
 
-PI_USBC = (-206, 60)
-PI_USB = (206, -34), (206, -12), (206, 22), (206, 44)
+def knob(c, x, y, r, angle=0.0, press=0.0):
+    """The encoder: a milled ring, a cap, and a line that shows where it points."""
+    c.shadow(x - r, y - r, x + r, y + r, r, blur=r * 0.22, dy=r * (0.16 - 0.1 * press), alpha=0.75)
+    with c.at(x, y, 1 - 0.045 * press):
+        c.circle(0, 0, r, "#7f787b")
+        for step in range(45):
+            c.pie(0, 0, r, step * 8 + angle, step * 8 + 4 + angle, "#b7b2b4")
+        inner = r * 0.83
+        X, Y = c.px(-inner, -inner)
+        size = round(2 * inner * c.k * S)
+        c.im.paste(cap(size), (round(X), round(Y)), disc(size))
+        a = math.radians(angle - 90)
+        c.line([(r * d * math.cos(a), r * d * math.sin(a)) for d in (0.42, 0.7)], BERRY, r * 0.095)
 
 
-def laptop(c, t=0.0, screen=None):
-    c.rect(-170, -120, 170, 70, "#2a3646", "#1a2330", r=16, w=3)
-    c.rect(-156, -106, 156, 56, "#0f1b2a", r=6)
-    if screen:
-        screen(c)
-    else:
-        for i in range(22):
-            h = 8 + 36 * (0.5 + 0.5 * math.sin(t * 3.2 + i * 0.7))
-            c.rect(-138 + i * 12.5, 20 - h, -130 + i * 12.5, 20 + h * 0.2, fill=IN_C if i % 2 else OUT_C, r=3)
-        c.circle(-140, -92, 4, "#ff6b6b")
-        c.circle(-126, -92, 4, "#fbbf24")
-        c.circle(-112, -92, 4, "#4ade80")
-    c.rect(-206, 76, 206, 96, "#c7d0d9", "#9aa6b3", r=10, w=2)
-    c.rect(-34, 76, 34, 84, "#9aa6b3", r=4)
+OLED_AT = (-358, -156, 512)      # where the picture is on the panel: left, top and width
 
 
-def mixer(c, t=0.0):
-    c.rect(-110, -85, 110, 85, "#3d5068", "#27384c", r=14, w=3)
-    for i, x in enumerate((-75, -25, 25, 75)):
-        knob(c, x, -52, 12, t * 0.6 + i, "#cbd5e1", "#27384c")
-        c.rect(x - 4, -22, x + 4, 66, "#1d2a3a", r=4)
-        y = 22 + 26 * math.sin(t * 1.7 + i * 1.3)
-        c.rect(x - 14, y - 8, x + 14, y + 8, "#e2e8f0", "#94a3b8", r=4, w=1)
-        c.circle(x, -78, 3, "#4ade80" if (int(t * 3) + i) % 3 else "#166534")
-
-
-def pedal(c, t=0.0):
-    c.rect(-80, -115, 80, 115, "#e08a2e", "#a8631a", r=20, w=3)
-    c.rect(-56, -94, 56, -46, "#13202e", r=8)
-    for i in range(9):
-        h = 6 + 30 * (0.5 + 0.5 * math.sin(t * 4 + i))
-        c.rect(-46 + i * 11, -50 - h, -40 + i * 11, -50, "#34d399" if h < 28 else "#fbbf24", r=1)
-    for i, x in enumerate((-45, 0, 45)):
-        knob(c, x, -6, 15, t * 0.5 + i * 2)
-    c.circle(-45, 36, 5, "#ff3b30" if int(t * 2) % 2 else "#7f1d1d")
-    c.circle(45, 36, 5, "#7f1d1d" if int(t * 2) % 2 else "#ff3b30")
-    for x in (-38, 38):
-        c.circle(x, 78, 24, "#cfd6de", "#8b97a4", w=3)
-
-
-def synth(c, t=0.0):
-    c.rect(-150, -78, 150, 78, "#5b4a99", "#3b2f6b", r=14, w=3)
-    for i in range(6):
-        knob(c, -118 + i * 28, -50, 10, t * 0.7 + i * 1.3, "#e9e4f8", "#3b2f6b")
-    c.rect(34, -66, 136, -34, "#13202e", r=6)
-    c.line([(40 + i * 5, -50 + 10 * math.sin(t * 5 + i * 0.5)) for i in range(18)], "#a7f3d0", 2.5, caps=False)
-    keys(c, -138, 0, 138, 66, t, 10)
-
-
-def tracker(c, t=0.0):
-    c.rect(-100, -100, 100, 100, "#2f3b4d", "#1c2533", r=16, w=3)
-    c.rect(-80, -86, 80, -46, "#0f1b2a", r=6)
-    for i in range(7):
-        c.rect(-70 + i * 21, -78, -56 + i * 21, -72 + 14 * ((i * 5 + int(t * 3)) % 3), "#38bdf8" if i % 2 else "#a78bfa", r=2)
-    cols = ("#38bdf8", "#f472b6", "#fbbf24", "#34d399")
-    for r_ in range(4):
-        for k in range(4):
-            lit = 0.5 + 0.5 * math.sin(t * 3 + r_ * 1.1 + k * 0.8)
-            c.rect(-76 + k * 40, -28 + r_ * 40, -46 + k * 40, 2 + r_ * 40, fill=mix(cols[(r_ + k) % 4], "#2f3b4d", 0.35 + 0.65 * lit), r=5)
-
-
-def midi_keys(c, t=0.0):
-    c.rect(-170, -62, 170, 62, "#2b2f36", "#14171c", r=14, w=3)
-    for i in range(4):
-        lit = (int(t * 3) + i) % 4 == 0
-        c.rect(-152 + (i % 2) * 30, -44 + (i // 2) * 30, -128 + (i % 2) * 30, -22 + (i // 2) * 30,
-               "#fb7185" if lit else "#7f1d3a", r=4)
-    knob(c, -128, 36, 9, t, "#475569")
-    knob(c, -98, 36, 9, t * 0.8, "#475569")
-    keys(c, -84, -50, 158, 50, t, 10)
-
-
-def psu(c, t=0.0):
-    c.rect(-60, -40, 60, 40, "#2b2f36", "#14171c", r=10, w=3)
-    c.rect(60, -9, 92, 9, "#9aa6b3", r=4)
-    c.text(0, 2, "5 V", 30, "#e2e8f0", True, anchor="mm")
-
-
-def splitter(c, t=0.0):
-    c.rect(-130, -70, 130, 70, "#374357", "#232d3d", r=14, w=3)
-    for y in (-30, 30):
-        c.rect(-142, y - 12, -118, y + 12, "#c9d2db", "#8b97a4", r=5, w=2)
-    c.rect(118, -12, 142, 12, "#c9d2db", "#8b97a4", r=5, w=2)
-    c.circle(-40, -40, 5, "#fbbf24")
-    c.circle(-40, 40, 5, "#60a5fa")
-
-
-SPLIT_L1, SPLIT_L2, SPLIT_R = (-142, -30), (-142, 30), (142, 0)
-
-
-def speaker(c, t=0.0, play=1.0):
-    c.rect(-50, -72, 50, 72, "#3d5068", "#27384c", r=14, w=3)
-    c.circle(0, -30, 18, "#cbd5e1")
-    c.circle(0, 26, 34, "#cbd5e1", "#27384c", w=3)
-    c.circle(0, 26, 15 + 2 * play * math.sin(t * 9), "#27384c")
-    for i in range(3):
-        p = ((t * 0.9 + i / 3) % 1) * play
-        if p > 0:
-            c.arc(50, 0, 24 + 70 * p, -50, 50, mix(OUT_C, c.bg, 1 - p), 6)
-
-
-def network(c, t=0.0):
-    c.circle(0, 36, 9, "#3d5068")
-    for i, r in enumerate((30, 56, 82)):
-        lit = int(t * 2.2) % 4 > i
-        c.arc(0, 36, r, 225, 315, "#3d5068" if lit else "#c3d0de", 11)
-
-
-def oled_unit(c, t=0.0, img=None):
-    c.rect(-340, -190, 340, 190, "#1b2a3a", "#0d1620", r=24, w=4)
-    c.rect(-324, -164, 324, 164, "#02090d", r=6)
+def panel(c, img, angle=0.0, press=0.0, back=0.0, bg=BERRY, shadow=0.55):
+    """The front panel, 796x460 around (0, 0): the OLED, the encoder and its two buttons."""
+    if shadow:
+        c.shadow(-398, -230, 398, 230, 20, blur=46, dy=26, alpha=shadow)
+    c.rect(-398, -230, 398, 230, BOARD, r=20)
+    for x in (-370, 370):
+        c.circle(x, -202, 14, GOLD)
+        c.circle(x, -202, 9, bg)
+    for pin in range(9):
+        c.circle(28 * (pin - 4), -202, 7, GOLD)
+        c.circle(28 * (pin - 4), -202, 3, BOARD)
+    c.rect(-370, -168, 166, 112, GLASS, "#3a3337", r=7, w=1)
     if img is not None:
-        c.pic(img, -320, -160, 640)
+        c.pic(img, *OLED_AT, smooth=False)
+    knob(c, 282, -32, 88, angle, press)
+    for x, label, lit in ((-370, "Confirm", 0.0), (-232, "Back", back)):
+        c.rect(x, 142, x + 122, 196, mix(ICE, KEYCAP, lit), r=9)
+        c.text(x + 61, 168, label, 23, mix(NIGHT, WHITE, lit), anchor="mm")
 
 
-def encoder(c, t=0.0, ang=0.0):
-    c.circle(0, 0, 72, "#c7d0d9", "#8b97a4", w=3)
-    for i in range(24):
-        a = i * math.pi / 12
-        c.line([(66 * math.cos(a), 66 * math.sin(a)), (72 * math.cos(a), 72 * math.sin(a))], "#8b97a4", 3, caps=False)
-    c.circle(0, 0, 52, "#2b2f36", "#0e1218", w=3)
-    c.line([(26 * math.cos(ang), 26 * math.sin(ang)), (44 * math.cos(ang), 44 * math.sin(ang))], "#e2e8f0", 8)
+# ------------------------------------------------------------------------------------------------ the gear
+# Each is drawn around (0, 0) at scale 1; `t` moves its lights, `on` is whether sound goes through it.
+
+def small_knob(c, x, y, r, a, body="#2d262a", mark=WHITE):
+    c.circle(x, y, r, body)
+    c.line([(x, y), (x + r * 0.8 * math.cos(a), y + r * 0.8 * math.sin(a))], mark, max(2, r * 0.22))
 
 
-def round_button(c, t=0.0, color="#e2e8f0"):
-    c.circle(0, 0, 48, "#8b97a4")
-    c.circle(0, -4, 44, color, "#8b97a4", w=3)
+def leds(c, x, y, n, level, h=9, gap=4, w=14, on=GOLD, top=BERRY, off="#3b3337"):
+    """A column of n lights from y upwards."""
+    for i in range(n):
+        lit = level * n > i
+        c.rect(x - w / 2, y - (i + 1) * (h + gap) + gap, x + w / 2, y - i * (h + gap),
+               (top if i >= n - 1 else on) if lit else off, r=2)
 
 
-def force(c, t=0.0, jacks=None):
-    """A generic pad-and-screen groovebox. jacks: None, 0 (own audio off) or 1 (add-on active)."""
-    c.rect(-270, -170, 270, 170, "#15181d", "#07090c", r=24, w=4)
-    c.rect(-246, -148, 246, -34, "#0e2740", "#1e3a5a", r=8, w=2)
-    cols = ("#38bdf8", "#f472b6", "#fbbf24", "#34d399", "#a78bfa")
+def beatwave(t, k, on=1.0):
+    return on * (0.25 + 0.7 * abs(math.sin(t * math.pi / 0.6 * (1 if k % 2 else 0.5) + k * 1.7)))
+
+
+def mixer(c, t=0.0, on=1.0):
+    """A small desk seen from above, 300x220."""
+    c.rect(-150, -110, 150, 110, "#2a2327", r=16)
+    c.rect(-150, -110, 150, -92, "#3a3136", r=9)
+    for i in range(5):
+        x = -116 + i * 46
+        for k in range(3):
+            small_knob(c, x, -66 + k * 32, 11, i * 1.1 + k * 2 + 0.6, [GOLD, METAL, METAL][k], "#2a2327")
+        c.rect(x - 3, 22, x + 3, 98, "#120d10", r=3)
+        y = 60 + 24 * math.sin(i * 2.1 + 0.5)
+        c.rect(x - 13, y - 9, x + 13, y + 9, WHITE, r=4)
+        c.line([(x - 9, y), (x + 9, y)], BERRY, 3, caps=False)
+    for k in range(2):
+        leds(c, 112 + k * 20, 98, 13, beatwave(t, k + 1, on))
+
+
+def piano(c, x0, y0, x1, y1, n, press=()):
+    kw = (x1 - x0) / n
+    c.rect(x0 - 3, y0 - 3, x1 + 3, y1 + 3, "#120d10", r=4)
+    for i in range(n):
+        c.rect(x0 + i * kw + 1, y0, x0 + (i + 1) * kw - 1, y1, ROSE if i in press else "#fbf7f8", r=3)
+    for i in range(n - 1):
+        if i % 7 in (0, 1, 3, 4, 5):
+            x = x0 + (i + 1) * kw
+            c.rect(x - kw * 0.29, y0, x + kw * 0.29, y0 + (y1 - y0) * 0.6, "#1d1619", r=2)
+
+
+def tune(t, on=1.0):
+    """The keys that are down: a little pattern, one per beat."""
+    return ((2, 4, 6, 9, 8, 4, 6, 1)[int(t / 0.6) % 8],) if on > 0.5 and t % 0.6 < 0.42 else ()
+
+
+def synth(c, t=0.0, on=1.0):
+    """A desktop synth with keys, 340x200."""
+    c.rect(-170, -100, 170, 100, "#efe6e9", r=16)
+    c.rect(-170, -100, 170, 100, None, "#cdbfc4", r=16, w=3)
+    c.rect(-150, -82, -46, -26, GLASS, r=5)
+    c.line([(-142 + i * 4, -54 + 17 * on * math.sin(t * 6 + i * 0.42) * math.sin(i * 0.131)) for i in range(25)],
+           ICE, 3, caps=False)
+    for i in range(6):
+        small_knob(c, -22 + i * 33, -54, 12, i * 1.3 + 0.7 + (t if i == 2 else 0), BERRY if i == 2 else "#2d262a")
+    piano(c, -150, -6, 150, 84, 11, tune(t, on))
+
+
+def keyboard(c, t=0.0, on=1.0):
+    """A MIDI keyboard, 380x130."""
+    c.rect(-190, -65, 190, 65, "#2a2327", r=14)
+    for i in range(4):
+        c.rect(-176 + (i % 2) * 30, -48 + (i // 2) * 30, -150 + (i % 2) * 30, -22 + (i // 2) * 30,
+               BERRY if on and int(t / 0.3) % 4 == i else "#4a3f44", r=5)
+    small_knob(c, -162, 36, 11, 0.8, METAL, "#2a2327")
+    small_knob(c, -132, 36, 11, 2.4, METAL, "#2a2327")
+    piano(c, -104, -48, 176, 50, 12, tune(t + 0.6, on))
+
+
+def pedal(c, t=0.0, on=1.0):
+    """A guitar processor, 250x190."""
+    c.rect(-125, -95, 125, 95, "#7d7378", r=16)
+    c.rect(-125, -95, 125, 87, "#938a8e", r=16)
+    c.rect(-104, -78, 24, -10, GLASS, r=6)
+    for i in range(11):
+        h = 6 + 46 * beatwave(t, i, on)
+        c.rect(-95 + i * 10.4, -18 - h, -88 + i * 10.4, -18, ICE, r=1)
+    for i in range(2):
+        small_knob(c, 58 + i * 40, -44, 15, 1 + i * 2, BOARD)
+    for i in range(4):
+        x = -88 + i * 59
+        c.circle(x, 42, 21, METAL)
+        c.circle(x, 42, 14, "#e9e3e6")
+        c.circle(x, 8, 4, BERRY if i == 1 and on else "#5e5459")
+
+
+def speaker(c, t=0.0, on=1.0, wave=BERRY):
+    """A powered monitor, 130x190, with its sound."""
+    push = on * max(0.0, 1 - (t % 0.6) / 0.25)
+    c.rect(-65, -95, 65, 95, "#2a2327", r=14)
+    c.circle(0, -52, 20, "#4a3f44")
+    c.circle(0, -52, 9, METAL)
+    c.circle(0, 30, 46, "#4a3f44")
+    c.circle(0, 30, 38 + 1.5 * push, "#1a1417")
+    c.circle(0, 30, 15 + 3 * push, METAL)
+    c.circle(0, 84, 3, GOLD if on else "#4a3f44")
+    if on > 0.05:
+        for i in range(2):
+            p = (t / 1.2 + i / 2) % 1
+            c.arc(40, 0, 58 + 60 * p, -38, 38, mix(wave, c.bg, on * (1 - p) * clamp(p * 6)), 8)
+
+
+def laptop(c, t=0.0, on=1.0, tracks=5, since=0.0):
+    """A computer that records from the second `since`, 420x290."""
+    c.rect(-186, -150, 186, 98, "#2a2327", r=16)
+    c.rect(-172, -136, 172, 84, "#fbf6f7", r=5)
+    c.rect(-172, -136, 172, -112, "#eadde1", r=5)
+    c.poly([(-160, -131), (-160, -117), (-149, -124)], BERRY if on else STEEL)
+    head = -100 + ((t - since) * 46) % 262 if on else -100
+    h = 184 / tracks
+    for k in range(tracks):
+        y = -106 + k * h
+        c.rect(-172, y, -106, y + h - 4, "#eadde1")
+        c.circle(-156, y + h / 2 - 2, 5, BERRY)
+        c.rect(-144, y + h / 2 - 5, -144 + 32 * beatwave(t, k, on), y + h / 2 + 1, INK, r=2)
+        end = head if on else -100
+        if end > -98:
+            c.rect(-100, y + 1, end, y + h - 5, ROSE, r=3)
+            mid, amp = y + h / 2 - 2, h * 0.34
+            n = int((end + 100) / 5)
+            for i in range(n):
+                a = amp * (0.2 + 0.8 * abs(math.sin(i * (0.33 + 0.07 * k) + k) * math.sin(i * 0.11 + 2 * k)))
+                c.line([(-97 + i * 5, mid - a), (-97 + i * 5, mid + a)], BERRY, 2.5, caps=False)
+    c.line([(head, -110), (head, 80)], INK, 2.5, caps=False)
+    c.rect(-218, 98, 218, 122, METAL, r=11)
+    c.rect(-218, 98, 218, 107, "#e2dcdf", r=4)
+    c.rect(-38, 98, 38, 106, "#a79fa3", r=4)
+
+
+def usb_c(c, x, y, way="down", w=44, h=30):
+    """A USB-C socket seen from above, open to that side."""
+    c.rect(x - w / 2, y - h / 2, x + w / 2, y + h / 2, METAL, r=7)
+    lip = y + h / 2 - 7 if way == "down" else y - h / 2
+    c.rect(x - w / 2 + 6, lip, x + w / 2 - 6, lip + 7, "#2a2327", r=3)
+
+
+def pi5(c, t=0.0, on=1.0, cooler=False):
+    """A Raspberry Pi 5 from above at 5 px per mm: 425x280, its USB-A and Ethernet sockets to the right."""
+    c.rect(-212, -140, 212, 140, "#1d7a49", r=16)
+    c.rect(-212, -140, 212, 140, None, "#155c37", r=16, w=3)
+    for x in (-195, 95):
+        for y in (-122, 122):
+            c.circle(x, y, 13, GOLD)
+            c.circle(x, y, 7.5, c.bg)
+    c.rect(-177, -136, 78, -109, "#1b1518", r=3)
+    for i in range(20):
+        for y in (-129, -116):
+            c.rect(-173 + i * 12.6, y - 3, -167 + i * 12.6, y + 3, GOLD)
+    c.rect(-172, -94, -112, -42, METAL, r=4)                                  # wireless module
+    c.rect(-96, -52, 2, 46, METAL, r=8)                                       # processor
+    c.rect(-84, -40, -10, 34, "#e8e2e5", r=5)
+    c.rect(22, -56, 72, 12, "#1b1518", r=3)                                   # memory
+    c.rect(24, 34, 74, 84, "#1b1518", r=3)                                    # input and output chip
+    c.rect(-198, -28, -184, 50, "#efe6e9", r=3)                               # flat cable to the left
+    for x in (-34, 4):
+        c.rect(x, 76, x + 13, 138, "#efe6e9", r=3)                            # cameras and displays
+    for i in range(16):
+        c.rect(-160 + (i * 37) % 68, 0 + (i * 23) % 72, -152 + (i * 37) % 68, 5 + (i * 23) % 72, "#0f4a2b", r=1)
+    for y0, y1 in ((-134, -62), (-44, 28)):                                   # USB-A
+        c.rect(118, y0, 226, y1, METAL, "#a59da1", r=5, w=2)
+        c.rect(128, y0 + 12, 214, y1 - 12, "#dcd5d8", r=3)
+    c.rect(112, 48, 224, 130, "#dcd5d8", "#a59da1", r=5, w=2)                 # Ethernet
+    usb_c(c, -156, 131)
+    c.rect(-100, 118, -66, 146, METAL, r=5)                                   # one of the two small HDMI sockets
+    c.circle(-204, 78, 4, "#7be08f" if on and int(t * 6) % 5 else "#1d5a36")
+    c.circle(-204, 92, 4, "#ff5a5a" if not on else "#5a2020")
+    if cooler:
+        active_cooler(c, t, on)
+
+
+PI_USB = ((226, -98), (226, -26), (226, 10))              # USB-A sockets, to the right
+PI_USBC = (-156, 146)                                     # the USB-C socket, below
+
+
+def active_cooler(c, t=0.0, on=1.0):
+    """A heat sink with a fan, over the processor."""
+    c.shadow(-150, -72, 84, 92, 8, blur=12, dy=6, alpha=0.4)
+    c.rect(-150, -72, 84, 92, "#ded7da", r=9)
     for i in range(10):
-        for j in range(3):
-            lit = 0.55 + 0.45 * math.sin(t * 2 + i * 0.7 + j)
-            c.rect(-232 + i * 46, -134 + j * 33, -196 + i * 46, -110 + j * 33, mix(cols[(i + j) % 5], "#0e2740", lit), r=3)
-    for r_ in range(4):
+        c.rect(-142 + i * 11, -62, -137 + i * 11, 82, "#a79fa3", r=2)
+    c.circle(20, 10, 60, "#2a2327")
+    c.circle(20, 10, 53, "#120d10")
+    for k in range(7):
+        a = t * 9 * on + k * math.tau / 7
+        c.line([(20 + d * math.cos(a + d * 0.016), 10 + d * math.sin(a + d * 0.016)) for d in (18, 28, 38, 48)],
+               "#5b5055", 11)
+    c.circle(20, 10, 19, "#3a3136")
+    c.circle(20, 10, 6, BERRY)
+
+
+def dac(c, t=0.0, on=1.0):
+    """The pHAT DAC: half the size of the Pi, with a line output. 325x150."""
+    c.rect(-162, -75, 162, 75, "#221c1f", r=14)
+    for x in (-146, 146):
+        for y in (-59, 59):
+            c.circle(x, y, 11, GOLD)
+            c.circle(x, y, 6.5, c.bg)
+    for i in range(20):
+        for y in (-64, -51):
+            c.circle(-120 + i * 12.6, y, 4, GOLD)
+    c.rect(-40, -18, 8, 26, "#0c090a", r=3)
+    c.rect(32, -6, 52, 10, "#6b6064", r=2)
+    c.rect(66, -4, 80, 14, "#6b6064", r=2)
+    c.rect(-128, 26, -72, 88, "#0c090a", r=5)                                 # the jack
+    c.rect(-118, 82, -82, 98, METAL, r=4)
+    c.text(100, 44, "DAC", 30, WHITE, True, anchor="mm")
+
+
+def splitter(c, t=0.0, on=1.0):
+    """The power and data splitter: supply and host to the left, the Pi to the right. 300x170."""
+    c.rect(-150, -85, 150, 85, "#2a2327", r=14)
+    c.line([(-116, -42), (30, -42), (52, -14), (116, -8)], GOLD, 7)
+    c.line([(-116, 42), (30, 42), (52, 14), (116, 8)], ROSE, 7)
+    for x, y in ((-140, -42), (-140, 42), (140, 0)):
+        c.rect(x - 16, y - 23, x + 16, y + 23, METAL, r=7)
+        side = 1 if x > 0 else -1
+        c.rect(x + side * 12 - 4, y - 16, x + side * 12 + 4, y + 16, "#120d10", r=3)
+
+
+SPLIT_POWER, SPLIT_HOST, SPLIT_PI = (-156, -42), (-156, 42), (156, 0)
+
+
+def supply(c, t=0.0, on=1.0):
+    """A wall supply, 150x150."""
+    c.rect(-75, -75, 75, 75, "#f4eef0", r=24)
+    c.rect(-75, -75, 75, 75, None, "#d8c9ce", r=24, w=3)
+    c.text(0, -8, "27 W", 46, INK, True, anchor="mm")
+    c.text(0, 34, "USB-C", 28, QUIET, anchor="mm")
+
+
+def card(c, t=0.0, on=1.0):
+    """A microSD card, 76x104."""
+    c.poly([(-38, -52), (18, -52), (38, -30), (38, 52), (-38, 52)], "#2a2327")
+    for i in range(5):
+        c.rect(-31 + i * 11, -46, -24 + i * 11, -28, GOLD, r=1)
+    c.text(0, 14, "SD", 32, WHITE, True, anchor="mm")
+
+
+def network(c, t=0.0, on=1.0, color=BERRY):
+    """A stream on the network."""
+    c.circle(0, 44, 11, color if on else STEEL)
+    for i, r in enumerate((38, 70, 102)):
+        lit = 0.25 + 0.75 * clamp(1 - abs(((t / 0.6) % 4) - i) / 1.6) if on else 0.25
+        c.arc(0, 44, r, 228, 312, mix(color if on else STEEL, c.bg, lit), 13)
+
+
+def pads(c, t=0.0, on=1.0, jacks=None):
+    """A groovebox with a touch screen and 64 pads, 480x540. `jacks`: how much sound its own outputs have."""
+    c.rect(-240, -270, 240, 270, "#1d171a", r=24)
+    c.rect(-240, -270, 240, 270, None, "#3a3136", r=24, w=3)
+    c.rect(-208, -236, 104, -62, "#0a0608", r=8)
+    colors = BERRY, GOLD, ICE, ROSE, "#e0567c"
+    for i in range(8):
+        for j in range(4):
+            lit = 0.35 + 0.65 * abs(math.sin(t * math.pi / 1.2 + i * 0.9 + j * 1.7)) if on else 0.2
+            c.rect(-198 + i * 37.5, -226 + j * 40, -166 + i * 37.5, -192 + j * 40,
+                   mix(colors[(i * 3 + j) % 5], "#0a0608", lit), r=4)
+    for i in range(8):
+        small_knob(c, 134 + (i % 2) * 52, -218 + (i // 2) * 48, 17, i * 1.3 + 0.5, "#3a3136")
+    step = int(t / 0.3) % 8 if on else -1
+    for r in range(8):
         for k in range(8):
-            lit = 0.5 + 0.5 * math.sin(t * 2.6 + r_ * 1.3 + k * 0.9)
-            c.rect(-230 + k * 58, -16 + r_ * 38, -184 + k * 58, 16 + r_ * 38, mix(cols[(r_ * 3 + k) % 5], "#15181d", 0.3 + 0.6 * lit), r=5)
+            lit = 0.95 if k == step and (r * 5 + k * 3) % 4 else 0.16 + 0.34 * ((r * 7 + k * 5) % 3 == 0)
+            x, y = -206 + k * 52.4, -38 + r * 36
+            c.rect(x, y, x + 45, y + 29, mix(colors[(r + k) % 5], "#2a2327", lit), r=5)
     if jacks is not None:
-        for x in (-160, -110, -60, -10, 70):          # outputs and headphones, bottom edge
-            c.circle(x, 170, 12, "#3b4350" if jacks == 0 else TEAL, "#07090c", w=2)
-        for x in (-30, 30):                           # inputs, top edge
-            c.circle(x, -170, 12, "#3b4350" if jacks == 0 else IN_C, "#07090c", w=2)
+        for k in range(5):
+            c.circle(-180 + k * 44, -270, 11, mix(GOLD, "#4a3f44", jacks), "#0a0608", w=3)
 
 
-FORCE_OUT_X, FORCE_HP_X, FORCE_IN_X = (-160, -110, -60, -10), 70, (-30, 30)
+# ------------------------------------------------------------------------------------------------ helpers for scenes
 
-
-# ------------------------------------------------------------------------------------------------ helpers shared by scenes
-
-def show(c, fn, x, y, t, t0, s=1.0, bob=0.0, dur=0.6, a=1.0, **kw):
-    """Pop an illustration in at t0 with a little overshoot, then let it bob. Returns its progress."""
+def show(c, fn, x, y, t, t0, s=1.0, dur=0.45, shadow=None, **kw):
+    """Brings a drawing in at t0. `shadow`: its size, for one that lies on the table. Returns how far it is in."""
     p = seg(t, t0, t0 + dur)
     if p <= 0:
         return 0.0
-    yy = y + (bob * math.sin(t * 1.8 + x * 0.01) if p >= 1 else 0)
-    with c.at(x, yy, s * max(0.02, e_back(p)), clamp(p * 3) * a):
+    with c.at(x, y + 36 * (1 - e_out(p)), s * (0.86 + 0.14 * e_back(p)), clamp(p * 2.4)):
+        if shadow:
+            w, h = shadow
+            c.shadow(-w / 2, -h / 2, w / 2, h / 2, 16, blur=26, dy=14, alpha=0.3)
         fn(c, t, **kw)
     return p
-
-
-def fade_text(c, x, y, s, t, t0, size=40, color=INK, bold=True, anchor="ma", rise=14):
-    p = e_out(seg(t, t0, t0 + 0.5))
-    if p > 0:
-        with c.at(0, rise * (1 - p), 1, p):
-            c.text(x, y, s, size, color, bold, anchor=anchor)
-
-
-def typed(s, t, t0, cps=24.0):
-    return s[:int(max(0.0, t - t0) * cps)]
-
-
-def terminal(c, x0, y0, x1, y1):
-    c.rect(x0, y0, x1, y1, "#0d1a2a", "#0d1a2a", r=22)
-    for i, col in enumerate(("#ff6b6b", "#fbbf24", "#4ade80")):
-        c.circle(x0 + 34 + i * 30, y0 + 30, 9, col)

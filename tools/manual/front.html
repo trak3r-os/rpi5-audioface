@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>rpi-audio</title>
+<title>rpi-audio: a USB audio and MIDI hub on a Raspberry Pi</title>
 <meta name="description" content="A Raspberry Pi that joins your USB audio and MIDI gear into one interface. Try its real display in the page.">
-<style>{{style}}</style></head><body>
+{{head}}<style>{{style}}</style></head><body>{{family}}
 <header class="bar"><div class="wrap"><a class="name" href="#top">rpi-audio</a>
-<a class="wide" href="#modes">Where the sound goes</a><a class="wide" href="#places">The display</a>
-<a class="wide" href="#build">Build one</a><a href="manual/index.html">Guide</a><a href="{{repo}}">GitHub</a></div></header>
+<a class="wide" href="#modes">Where the sound goes</a><a class="wide" href="#how">How it works</a>
+<a class="wide" href="#places">The display</a><a href="build/index.html">Build</a><a href="manual/index.html">Guide</a><a href="{{repo}}">GitHub</a></div></header>
 <main id="top">
 
 <section class="hero"><div class="wrap">
@@ -13,7 +13,8 @@
 <h1>All your USB audio gear through one cable</h1>
 <p class="lead">rpi-audio turns a Raspberry Pi into an audio and MIDI hub. Plug your mixers, instruments and keyboards
 into it, and your computer or sampler sees a single sound card.</p>
-<p class="go"><a href="manual/index.html">Read the guide</a><a href="#build">Build one</a></p>
+<p class="go"><a href="#build">Build one</a><a href="manual/index.html">Read the guide</a><a href="{{film_link}}">Watch the
+film</a></p>
 </div>
 <div id="panel">
 <div class="board"><i class="hole" style="left:16px"></i><i class="hole" style="right:16px"></i>
@@ -29,7 +30,7 @@ into it, and your computer or sampler sees a single sound card.</p>
 <div class="tours" id="tours"><span>Show me how to</span></div>
 <noscript>The working panel needs JavaScript. The guide has pictures of every screen.</noscript>
 </div></div></section>
-
+{{film}}
 <section class="part" id="modes"><div class="wrap">
 <h2>Choose where the sound goes</h2>
 <p class="intro">Every device keeps its own channels, even after you unplug it. You decide which outputs play it.</p>
@@ -45,6 +46,28 @@ MIDI</span></li><li data-in><strong>Keys</strong><span>USB MIDI</span></li></ul>
 <li data-out="link"><strong>Link Audio</strong><span>Stereo on the network, for Ableton Link apps</span></li></ul></div>
 </div></section>
 
+<section class="part how" id="how"><div class="wrap">
+<div><h2>How it works</h2><p class="intro">Five ideas, each with the screen where the box shows it.</p></div>
+<ol>
+<li><img {{how_host}} loading="lazy" alt="Display: USB host. State on, sample rate 44.1 kHz, channels 26 in, 26 out, cable connected"><div>
+<h3>The computer sees one sound card</h3><p>The Pi’s USB-C port behaves like a USB interface with 26 inputs, 26 outputs and
+8 MIDI ports. The computer or sampler uses the driver it already has, so there is nothing to install on it.</p></div></li>
+<li><img {{how_channels}} loading="lazy" alt="Display: Host channels. In 1-2 reserved, 3-4 Tracker 1-2, 5-10 free, 11-12 Mixer"><div>
+<h3>Every device keeps its channels</h3><p>Here the mixer is on inputs 11 and 12. Unplug it, restart, plug it back in: it is
+on 11 and 12 again, so a project on your computer still finds it. If something is missing, its connections wait for it.</p></div></li>
+<li><img {{how_clock}} loading="lazy" alt="Display: live screen. Meters for in and out, Host audio on, 48 kHz"><div>
+<h3>Everything follows one clock</h3><p>Each USB device keeps its own time, and no two agree exactly. Left alone, one would
+slowly run ahead of another and the sound would skip. The Pi resamples every device while it plays, so they all stay
+together: on the DAC’s 48 kHz, or on the computer’s clock if you choose USB host only.</p></div></li>
+<li><img {{how_scenes}} loading="lazy" alt="Display: Scenes. Eight pads; pad 3, Stage + Tracker, is loaded and pad 1 is saved"><div>
+<h3>A scene holds the whole setup</h3><p>Connections, channels, levels, mutes, MIDI and names go together on one of eight pads.
+Load another pad and the whole rig changes.</p></div></li>
+<li><img {{how_midi}} loading="lazy" alt="Display: Host MIDI. MIDI 1 remote control, MIDI 2 Tracker, MIDI 3-8 free"><div>
+<h3>The computer can work the box</h3><p>MIDI port 1 is a remote control: control changes set levels and mutes, program
+changes load scenes, and text messages do the rest. The other seven carry your keyboards and synths.
+<a href="{{repo}}/blob/main/docs/MIDI.md">All the messages</a>.</p></div></li>
+</ol></div></section>
+
 <section class="part places" id="places"><div class="wrap">
 <h2>One knob for everything</h2>
 <p class="intro">You need no computer to use it. Pick a screen to open it on the panel above.</p>
@@ -53,36 +76,33 @@ MIDI</span></li><li data-in><strong>Keys</strong><span>USB MIDI</span></li></ul>
 
 <section class="part" id="measured"><div class="wrap">
 <h2>Measured on a Raspberry Pi 5</h2>
-<p class="intro">With a fan, which a Pi 5 needs to stay below 80 °C while a host streams. The
+<p class="intro">With a fan, which a Pi 5 needs to stay below 80 °C while a host streams. The
 <a href="{{repo}}#performance">README</a> says how each figure was taken.</p>
-<dl class="figures"><div><dt>26 × 26</dt><dd>audio channels over USB, at 44.1 kHz and 16 bits by default</dd></div>
+<dl class="figures"><div><dt>26 × 26</dt><dd>audio channels over USB, at 44.1 kHz and 16 bits by default</dd></div>
 <div><dt>8</dt><dd>USB MIDI cables: one to control the Pi, seven for your gear</dd></div>
-<div><dt>8.6 ms</dt><dd>added by the Pi to a round trip from a laptop, as a median, give or take 2 ms</dd></div>
+<div><dt>8.6 ms</dt><dd>added by the Pi to a round trip from a laptop, as a median, give or take 2 ms</dd></div>
 <div><dt>62 min</dt><dd>with an Akai Force, a tracker and a mixer, and not one dropout counted</dd></div></dl>
 <p class="hosts">Tested with a Linux laptop and an Akai Force. macOS and Windows have not been tried yet. Any host that
 supports USB Audio Class 2 should work.</p>
 </div></section>
 
-<section class="part build" id="build"><div class="wrap">
-<h2>Build one</h2>
-<div><h3>What you need</h3>
-<ul><li><b>Raspberry Pi 5</b> with its supply and a fan. A Pi 4 also works.</li>
-<li><b>USB-C power and data splitter</b>, because the Pi has one USB-C port for both.</li>
-<li><b>pHAT DAC</b>, to listen without a computer. Optional.</li>
-<li><b>SH1106 display, encoder and two buttons</b>, for the panel shown here. Optional.</li></ul>
-<p>The guide has the <a href="manual/index.html#16-build-your-own-device">full parts list, wiring and assembly</a>.</p></div>
-<div><h3>Install it</h3>
-<div class="code"><pre><code id="commands">git clone {{repo}}.git
-cd rpi5-audioface
-sudo ./install.sh --hat --network
-sudo reboot
-rpi-audiod doctor</code></pre><button id="copy">Copy</button></div>
-<p>Run this on the Pi, with 64-bit Raspberry Pi OS. Leave out <code>--hat</code> if it has no DAC or display, and
-<code>--network</code> if you will not send audio over the network.</p></div>
+<section class="part make" id="build"><div class="wrap">
+<figure><img {{hero}} loading="lazy" alt="The box from the front: a black panel with the display, two keys and the knob, in a light case with vents and a grille over the fan"><figcaption>Render.
+Nobody has printed this case yet.</figcaption></figure>
+<div><h2>Build one</h2>
+<p class="intro">Ready-made modules in a printed case. The only soldering is on the DAC.</p>
+<ul><li><b>Raspberry Pi 5</b> with its cooler, a microSD card and its power supply</li>
+<li><b>USB-C splitter</b>, because the Pi has one USB-C port for power and computer</li>
+<li><b>pHAT DAC</b>, to listen without a computer</li>
+<li><b>Display module</b> with a knob and two keys: the panel you see on this page</li>
+<li><b>Case</b> of 133 × 118 × 52 mm, 15 jumper wires and 18 screws</li></ul>
+<p class="go dark"><a href="build/index.html">Open the build guide</a><a href="build/index.html#parts">See the parts list</a></p>
+<p>Only want to join USB gear? A Pi with its cooler, a supply and the splitter are enough: no display, DAC or case.
+<a href="build/index.html?hub#parts">See that shorter list</a>.</p></div>
 </div></section>
 </main>
-<footer><div class="wrap"><p>rpi-audio is free software under the GPL-3.0-or-later licence. Everything on this page works
-offline.</p><ul><li><a href="manual/index.html">User guide</a></li><li><a href="{{repo}}/blob/main/docs/MIDI.md">MIDI
+<footer><div class="wrap"><p>rpi-audio is free software under the GPL-3.0-or-later licence. The panel on this page works
+offline too.</p><ul><li><a href="build/index.html">Build guide</a></li><li><a href="manual/index.html">User guide</a></li><li><a href="{{repo}}/blob/main/docs/MIDI.md">MIDI
 control</a></li><li><a href="{{repo}}/issues">Issues</a></li></ul></div></footer>
 <script type="text/plain" id="bitmaps">{{bitmaps}}</script>
 <script type="text/plain" id="moments">{{moments}}</script>

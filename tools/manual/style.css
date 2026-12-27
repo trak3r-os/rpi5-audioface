@@ -1,4 +1,4 @@
-/* The look of the project's two pages: docs/index.html and docs/manual/index.html (tools/build-manual.py). */
+/* The look of the project's three pages: docs/index.html, docs/manual/ and docs/build/ (tools/build-manual.py). */
 :root { color-scheme:light dark; --paper:light-dark(#ffffff,#160c10); --ink:light-dark(#1c1115,#f5ecef);
  --quiet:light-dark(#66535a,#bda8af); --tint:light-dark(#f7edf0,#24151b); --line:light-dark(#e6d5da,#402a32);
  --link:light-dark(#a50f39,#ff8fab); --berry:light-dark(#b3123f,#8f0f34); --night:#140a0e; --ice:#d5f5ff; }
@@ -30,6 +30,19 @@ footer a { color:#fff; }
 footer .wrap { display:flex; flex-wrap:wrap; gap:14px 48px; justify-content:space-between; }
 footer p { margin:0; max-width:62ch; }
 footer ul { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:4px 24px; }
+section.part { padding:clamp(48px,7vw,92px) 0; }
+.part h2 { font-size:clamp(30px,3.4vw,42px); }
+.part .intro { max-width:62ch; margin:14px 0 30px; font-size:19px; }
+.go { display:flex; flex-wrap:wrap; gap:12px; margin:0; }
+.go a { display:inline-flex; align-items:center; min-height:48px; padding:0 22px; border-radius:8px; font-weight:600;
+ text-decoration:none; background:#fff; color:#8d0c30; }
+.go a + a { background:none; color:#fff; box-shadow:inset 0 0 0 2px #fff; }
+.go.dark a { background:var(--berry); color:#fff; }
+.go.dark a + a { background:none; color:var(--link); box-shadow:inset 0 0 0 2px currentColor; }
+.go a:hover { text-decoration:underline; }
+figure { margin:0; }
+figure img { display:block; width:100%; height:auto; }
+figcaption { margin-top:12px; color:var(--quiet); font-size:15px; line-height:1.4; }
 @media (max-width:600px) { .wrap { width:calc(100% - 32px); } }
 @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
 @media print { .bar,footer { display:none; } }
