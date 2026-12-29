@@ -33,7 +33,7 @@ set -euo pipefail
 host="${PI_HOST:-no3z@raspberrypi.local}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 stage=rpi-audio-stage
-enable=0 hat=0 network=0 ui_only=0 hostconf= usb_c_bench= ro_root=0 volatile=0 hwwd=
+enable=0 hat=0 network=0 ui_only=0 hostconf="" usb_c_bench="" ro_root=0 volatile=0 hwwd=""
 usage() {
   echo "usage: $0 [--enable] [--host NAME] [--hat] [--network] [--read-only] [--hw-watchdog SECONDS|off] [--volatile]" >&2
   echo "       $0 --ui-only [--volatile] | --usb-c-bench host|restore" >&2

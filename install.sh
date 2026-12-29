@@ -111,7 +111,7 @@ sysrun() { if ((staging)); then say "(test root) skipped: $*"; else "$@"; fi; }
 unit_active() { ((! staging)) && systemctl is-active --quiet "$1.service"; }
 
 enable=1 force=0 bootcfg=1 tuneboot=0 hat=0 network=0 yes=0 uninstall=0 purge=0 hostconf=
-ro_root=0 hwwd= volatile=0
+ro_root=0 hwwd="" volatile=0
 while (($#)); do
   case $1 in
     --host) hostconf=${2:?--host needs a name}; shift ;;
@@ -223,7 +223,8 @@ install_fs_isoc_pad() {
   local src=$here/tools/kernel/$FSIP v dst f changed=0
   v=$(sed -n 's/^PACKAGE_VERSION="\(.*\)"/\1/p' "$src/dkms.conf")
   dst=/usr/src/$FSIP-$v
-  local headers=linux-headers-$(uname -r) missing=""
+  local headers missing=""
+  headers=linux-headers-$(uname -r)
   dpkg -s dkms >/dev/null 2>&1 || missing="dkms"
   [[ -e /lib/modules/$(uname -r)/build ]] || missing="$missing $headers"
   if [[ -n $missing ]]; then

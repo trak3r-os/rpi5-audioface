@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Checks that need no hardware. The armhf/Docker builds, and anything that touches a Pi or a
-# host, stay out of CI. Run only when a GitHub release is published.
+# host, stay out of CI. Runs on every push to main and when a GitHub release is published.
 name: ci
 
 on:
+  push:
+    branches: [main]
   release:
     types: [published]
 
