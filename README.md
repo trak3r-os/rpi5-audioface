@@ -2,7 +2,7 @@
 
 [![rpi-audio: all your USB audio gear through one cable. A front panel with a display, a knob and two buttons; the display shows the loaded scene and the levels](docs/img/rpi-audio-banner.png)](docs/MANUAL.md)
 
-[![Release CI](https://img.shields.io/github/actions/workflow/status/trak3r-os/rpi5-audioface/ci.yml?event=release&style=flat-square&logo=github&label=release%20CI)](https://github.com/trak3r-os/rpi5-audioface/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/trak3r-os/rpi5-audioface/ci.yml?branch=main&event=push&style=flat-square&logo=github&label=CI)](https://github.com/trak3r-os/rpi5-audioface/actions/workflows/ci.yml)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-60cbb3?style=flat-square)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/trak3r-os/rpi5-audioface?style=flat-square&logo=github)](https://github.com/trak3r-os/rpi5-audioface/commits/main/)
 [![GitHub issues](https://img.shields.io/github/issues/trak3r-os/rpi5-audioface?style=flat-square&logo=github)](https://github.com/trak3r-os/rpi5-audioface/issues)
@@ -17,7 +17,7 @@
 
 **Topics:** [raspberry-pi](https://github.com/topics/raspberry-pi) · [usb-audio](https://github.com/topics/usb-audio) · [midi](https://github.com/topics/midi) · [jack-audio](https://github.com/topics/jack-audio) · [network-audio](https://github.com/topics/network-audio) · [rtp](https://github.com/topics/rtp) · [ableton-link](https://github.com/topics/ableton-link) · [diy](https://github.com/topics/diy)
 
-CI runs only when a GitHub release is published. Pushes, pull requests and draft-release edits do not start it. The Release CI badge tracks release runs.
+CI runs on every push to `main` and when a GitHub release is published. Pull requests do not start it. The CI badge shows the last push to `main`.
 
 **A Raspberry Pi 5 (or 4) that works as a USB audio hub.** Plug your USB sound cards, guitar processors, mixers and MIDI gear into the Pi, and plug the Pi into a computer or a standalone sampler. The host sees one class-compliant USB audio interface, **26 in × 26 out at 44.1 kHz, 16-bit by default**, plus **8 USB MIDI ports**. Each device gets its own channels.
 
