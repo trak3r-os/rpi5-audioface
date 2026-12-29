@@ -18,7 +18,7 @@ Al empezar cada sesión, lee `docs/STATUS.md` (estado y traspaso) y la fase en c
      - Nada más en AKAI_SSD ni en las preferencias, y nunca con un proyecto del usuario sin guardar.
 
   Las contraseñas van en variables de entorno (`FORCE_PASS`), nunca en un fichero. La Force se resuelve como `force.local`.
-- **Pi.** Una Pi 5 desde el 2026-11-07: `no3z@raspberrypi.local` (Ethernet 192.168.1.109, Wi-Fi 192.168.2.34 por DHCP), con clave SSH. 192.168.2.154 es otra placa (una Pi 2): no tocarla. Los cambios de sistema van por `tools/deploy.sh` (idempotente) y se anotan en `docs/hw/`. Nada destructivo sin preguntar: formatear, borrar datos, cambiar la red o el arranque.
+- **Pi.** Una Pi 5 desde el 2026-11-07: `no3z@raspberrypi.local` (Ethernet y Wi-Fi por DHCP), con clave SSH. `raspberrypi2` es otra placa (una Pi 2): no tocarla. Las direcciones de la red no se escriben en este repo, que es público. Los cambios de sistema van por `tools/deploy.sh` (idempotente) y se anotan en `docs/hw/`. Nada destructivo sin preguntar: formatear, borrar datos, cambiar la red o el arranque.
 - **Gadget.** Se monta una vez al arrancar (`rpi-audio-gadget.service`). No reenlaces el UDC en bucle: los reenlaces repetidos pueden bloquear el dwc2.
 - **No editar** `../track3r-os`, `../o3-sdk` ni `../o3-303`. Lo que necesite el Tracker se anota en `docs/PLAN.md` §7.
 - **Privacidad.** Nada de contraseñas, números de serie ni salidas en bruto en git: van a `out/`, que está ignorado. En `docs/hw/` solo van resúmenes.

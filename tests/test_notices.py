@@ -9,7 +9,7 @@ from views import Toast  # noqa: E402
 
 
 def hardware(devices=(), wifi="up", usb="not attached"):
-    return {"devices": list(devices), "wifi": {"state": wifi, "name": "bender_5G"}, "usb_state": usb}
+    return {"devices": list(devices), "wifi": {"state": wifi, "name": "home_5G"}, "usb_state": usb}
 
 
 DEVICE = {"identity": "card:GP150", "card": "GP150", "name": "Guitar", "in": {"channels": 2}}
@@ -39,7 +39,7 @@ def test_routing_identity_changes_do_not_announce_a_second_physical_device():
 def test_network_usb_and_blocked_notices_are_bounded_and_not_repeated():
     notifier = notices.Notifier()
     notifier.read({}, hardware(wifi="down"), 0)
-    assert notifier.read({}, hardware(usb="configured"), 1) == Toast("WiFi", "bender_5G")
+    assert notifier.read({}, hardware(usb="configured"), 1) == Toast("WiFi", "home_5G")
     assert notifier.read({}, hardware(usb="configured"), 4.1) == Toast("USB host", "Connected", "plug")
     notifier.dismiss()
     blocked = {"devices": [{**DEVICE, "in": {"blocked": "USB full-speed budget: needs 900 B", "channels": 2}}]}

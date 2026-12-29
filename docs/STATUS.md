@@ -173,7 +173,7 @@
 
 ## Actualización del 7 de noviembre: Pi 5
 
-- [Pi, repo] **La Pi 4 se ha cambiado por una Pi 5 (1 GB) con la misma SD.** Acceso: `no3z@raspberrypi.local` (Ethernet 192.168.1.109, Wi-Fi 192.168.2.34). Las IP de la Pi 4 ya no valen.
+- [Pi, repo] **La Pi 4 se ha cambiado por una Pi 5 (1 GB) con la misma SD.** Acceso: `no3z@raspberrypi.local` (Ethernet y Wi-Fi). Las IP de la Pi 4 ya no valen.
   - Al arrancar fallaba el gadget: el overlay `dwc2` estaba bajo `[pi4]`. Movido a `[all]` (copia `config.txt.rpi-audio-20261107-154340`) y reinicio. `install.sh` ahora mira solo las secciones de `config.txt` que aplican a la placa. `fs_isoc_pad` (solo VL805) sale de modules-load.
   - Tras reiniciar: UDC `1000480000.usb`, gadget, `rpi-audiod` (Hub sobre el pHAT), UI y CPU activos; `rpi-audiod doctor` correcto salvo «UDC not attached» (no hay host conectado).
   - **Sin probar en la Pi 5:** host (portátil, Force), dispositivos USB (Tracker, GP-150, mezclador), OLED/encoder a mano y el pHAT de oído. Los dispositivos sin serie cambian de clave de slot por la nueva topología USB.
@@ -196,7 +196,7 @@
     - Falta un arranque en frío, una prueba con el Force y comprobar la integridad con una señal conocida.
   - Restaurado: el snd-usb-audio de serie, sin módulos de prueba.
   - Incidencia: un cambio directo 8 duplex → 4 out dejó el USB del Tracker colgado hasta apagarlo.
-  - El Tracker está ahora directamente en el hub VIA, y la Pi en Wi-Fi (192.168.2.229).
+  - El Tracker está ahora directamente en el hub VIA, y la Pi en Wi-Fi.
 
   [Detalle](hw/2026-11-04-pi-usb-host.md#flujo-vecino-en-el-mismo-tt-y-trb-más-largo-que-el-paquete-noche).
 - [Pi, usuario, repo] **Parámetros xHCI de prueba en el VL805: descartados.** Revisión de Fable y comprobación propia sobre las capturas: **cada pérdida sigue a un paquete de tamaño máximo (45 tramas)**, y solo con datos reales (parado = ceros = 0 pérdidas). Hay además completados retrasados un microframe, casi siempre en esos paquetes. Kernel 6.18.50 parcheado (tryboot, una vez) que declara al VL805 maxp/ESIT/avg mayores para FS isócrono IN tras TT. El controlador acepta los valores (comprobado en debugfs), pero **las pérdidas no cambian** (4 canales: 1014 → 1042/1034 con +17/+50 %). A 8 canales el VL805 no admite más de ~756 B. TTT no se probó. El prearmado en el Tracker ya había fallado en otra sesión, así que no es que el Tracker rearme tarde. Restaurado y verificado; Tracker en perfil 2, reproduciendo. [Detalle](hw/2026-11-04-pi-usb-host.md#patrón-de-pérdidas-y-parámetros-xhci-de-prueba-61850-parcheado).
@@ -217,13 +217,13 @@
 
 ## Conexión wifi actual (4 de noviembre)
 
-- [Pi] Red `bender_5G`, IP **`192.168.2.229`**, nombre `raspberrypi.local`, usuario SSH `no3z`. Verificada la clave del host conocida por Ethernet. Ethernet está sin enlace en esta sesión.
+- [Pi] Red Wi-Fi local, nombre `raspberrypi.local`, usuario SSH `no3z`. Verificada la clave del host conocida por Ethernet. Ethernet está sin enlace en esta sesión.
 - [Pi, código] En pantalla: **Status → WiFi** o **Connections → WiFi**. Muestra la dirección que tenga actualmente la Pi; DHCP puede cambiarla. Última lectura: conectada, señal 100 %.
 
 ## Actualización del 3 de noviembre
 
 - OLED/encoder: errores I²C recientes en el journal (22:54:55 y 22:55:32), sin reinicios automáticos ni throttling. Todo el I²C pasa ahora a un trabajador con un único frame reemplazable y reconexión cada segundo; el bucle GPIO no espera al bus. Menú principal con primera fila negra, cabeceras oscuras y menos líneas decorativas/estado repetido. Instalado con `tools/deploy.sh --ui-only`, conservando el PID 305906 del audio. Prueba sintética en la Pi con OLED real bloqueado a propósito: 101 detents, mediana 1,990 ms/máximo 2,708 ms por iteración, solo dos frames enviados y último estado correcto. Falta valoración del encoder físico y confirmar el origen eléctrico/de driver de los errores. Detalle al final de [la sesión](hw/2026-11-03-oled-wifi.md).
-- Pi 4 accesible por Ethernet `192.168.1.106` y wifi `192.168.2.229`, conectado a `bender_5G`. Zona `Europe/Madrid` y reloj sincronizado por NTP.
+- Pi 4 accesible por Ethernet y por wifi. Zona `Europe/Madrid` y reloj sincronizado por NTP.
 - OLED con Overview, indicadores, conexiones/mapas, medidores y salvapantallas Status. Perfiles de host con reservas, copia completa o enlace a escena; estado Ready/Partial/Error con motivos. Cuatro niveles independientes para DAC/envío USB/RTP/Link. Contadores e historial recogidos aunque el OLED duerma y conservados durante el mismo arranque. Sesión y copias previas: [2026-11-03-oled-wifi.md](hw/2026-11-03-oled-wifi.md).
 - Verificación actual: 433 pruebas locales correctas, 13 omitidas por dependencias/entorno; flake8 de UI/pruebas modificadas, sintaxis de deploy.sh y espacios correctos. Las seis pruebas nativas de ganancia/observador/medidor y las cinco de red se ejecutaron en revisiones anteriores, sin cambios posteriores en su código nativo. Pruebas físicas Hub USB, Ableton Live y valoración del encoder pendientes.
 - Última consulta: Hub con pHAT activo a 48 kHz, periodo 256 y buffer ALSA 768 frames; sin host USB ni fuentes USB físicas. Red de audio desactivada. Servicios de audio/UI activos, sin rearranques automáticos. Verificada conservación de sesión durante un reinicio controlado de rpi-audiod.
@@ -317,7 +317,7 @@ Idea del usuario: la Pi como hub sin host (Tracker en "2 OUT / 2 IN", mezclador,
 - **La Pi:**
   - sudo sin contraseña para `no3z`;
   - alimentación por el splitter (fuente → POWER, DATA POWER → Pi, USB2 DATA → host), `throttled=0x0`;
-  - red por Ethernet en 192.168.1.106. La Pi 4 no tiene Wi-Fi configurada. Ojo: 192.168.2.154 es **otra** placa, una Pi 2 (`raspberrypi2`).
+  - red por Ethernet. La Pi 4 no tiene Wi-Fi configurada. Ojo: `raspberrypi2` es **otra** placa, una Pi 2.
 - **Gadget:**
   - `rpi-audio-gadget` instalado con `tools/deploy.sh` y **habilitado al arranque**, junto a `rpi-audiod` (`deploy.sh --enable`);
   - configuración actual: **26×26, 44100, S16, bint 2**, req 4, async.
@@ -417,11 +417,11 @@ Queda:
 ```sh
 # Pi -> host
 arecord -D hw:CARD=rpiaudio -t raw -f S32_LE -c C -r 44100 -d 40 | tools/tonecheck.py -c C --expect-order - &
-sleep 1; ssh no3z@192.168.1.106 '/usr/local/lib/rpi-audio/tonegen.py -c C -s 30 | aplay -q -D hw:CARD=UAC2Gadget -t raw -f S32_LE -c C -r 44100'
+sleep 1; ssh no3z@raspberrypi.local '/usr/local/lib/rpi-audio/tonegen.py -c C -s 30 | aplay -q -D hw:CARD=UAC2Gadget -t raw -f S32_LE -c C -r 44100'
 
 # host -> Pi
 tools/tonegen.py -c C -s 40 | aplay -q -D hw:CARD=rpiaudio -t raw -f S32_LE -c C -r 44100 &
-sleep 2; ssh no3z@192.168.1.106 'arecord -q -D hw:CARD=UAC2Gadget -t raw -f S32_LE -c C -r 44100 -d 30' | tools/tonecheck.py -c C --expect-order -
+sleep 2; ssh no3z@raspberrypi.local 'arecord -q -D hw:CARD=UAC2Gadget -t raw -f S32_LE -c C -r 44100 -d 30' | tools/tonecheck.py -c C --expect-order -
 ```
 
 `OK` significa orden correcto y 0 cortes. Nunca mezcles texto (por ejemplo, la salida de `amixer`) en la tubería de audio.

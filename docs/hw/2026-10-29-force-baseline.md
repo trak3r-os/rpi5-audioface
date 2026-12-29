@@ -1,6 +1,6 @@
 # 2026-10-29: línea base de la Force (sin gadget)
 
-`tools/hosts/akai-force-probe.sh` contra `force.local` (192.168.2.31), solo lectura. Uptime: 1 minuto. La salida en bruto está en `out/` (no va al repo: lleva números de serie).
+`tools/hosts/akai-force-probe.sh` contra `force.local`, solo lectura. Uptime: 1 minuto. La salida en bruto está en `out/` (no va al repo: lleva números de serie).
 
 ## Sistema
 

@@ -35,11 +35,11 @@ def test_collect_wifi_usb_and_physical_audio_midi_cards(tmp_path):
 
     def run(args, **kwargs):
         assert "--rescan" not in args and kwargs["timeout"] == 2
-        return subprocess.CompletedProcess(args, 0, "100 (connected)\nbender_5G\n192.168.2.229/24\n")
+        return subprocess.CompletedProcess(args, 0, "100 (connected)\nhome_5G\n192.0.2.229/24\n")
 
     result = telemetry.collect(proc, sys, run)
     assert result["usb_state"] == "configured"
-    assert result["wifi"] == {"state": "up", "name": "bender_5G", "ip": "192.168.2.229", "signal": 80}
+    assert result["wifi"] == {"state": "up", "name": "home_5G", "ip": "192.0.2.229", "signal": 80}
     dac, audio, midi = result["devices"]
     assert dac["local"] and dac["name"] == "pHAT DAC"
     assert audio["name"] == "Valeton GP-150" and audio["in"]["channels"] == 8

@@ -2,8 +2,8 @@
 
 ## Wifi y pantalla
 
-- [Pi] Pi 4 por `bender_5G`, `192.168.2.229`; Ethernet sin enlace. SSH verifica la clave conocida de `192.168.1.106` con HostKeyAlias, sin desactivar su comprobación.
-- [código, Pi] **Status → WiFi** abre la vista existente de conexión, nombre, IP y señal, alimentada por el trabajador de telemetría. Se conserva Connections → WiFi. Comprobado importando la UI instalada con telemetría real: conectada a bender_5G, IP correcta, señal 100 %.
+- [Pi] Pi 4 por Wi-Fi; Ethernet sin enlace. SSH verifica la clave conocida por Ethernet con HostKeyAlias, sin desactivar su comprobación.
+- [código, Pi] **Status → WiFi** abre la vista existente de conexión, nombre, IP y señal, alimentada por el trabajador de telemetría. Se conserva Connections → WiFi. Comprobado importando la UI instalada con telemetría real: conectada a la red local, IP correcta, señal 100 %.
 - [Pi] Primer despliegue con `tools/deploy.sh --ui-only`, copia `/var/backups/rpi-audio-ui.IS5TS7/ui`; después despliegue completo para la mitigación del audio, con `tools/deploy.sh` por wifi.
 
 ## Silencio y artefactos

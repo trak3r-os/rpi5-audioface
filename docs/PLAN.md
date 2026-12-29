@@ -24,7 +24,7 @@ Marcas de evidencia:
 
 ## 1. Lo que ya sabemos
 
-### Raspberry Pi (192.168.1.106, usuario `no3z`, clave SSH instalada)
+### Raspberry Pi (`raspberrypi.local`, clave SSH instalada)
 
 > **2026-11-07:** la Pi 4 se ha sustituido por una **Pi 5** (1 GB, `raspberrypi.local`) con la misma SD. Esta tabla describe la Pi 4; la Pi 5 está en `docs/hw/2026-11-07-pi5-migration.md` y en F2b.
 
@@ -65,7 +65,7 @@ Marcas de evidencia:
 | Hecho | Fuente |
 |---|---|
 | Admite interfaces class-compliant, hasta 32 IN / 32 OUT. **"32 I/O" es una casilla opcional** en Preferencias | [doc] Akai, [ext] foros |
-| Tu Force: kernel `6.18.26-az01-2026-04-30-rt4` PREEMPT_RT, armv7l, `az0x 5.0.17 (scarthgap)`, **MockbaMod activo**, SSH en `force.local` (192.168.2.31) | [Force] 2026-10-29 |
+| Tu Force: kernel `6.18.26-az01-2026-04-30-rt4` PREEMPT_RT, armv7l, `az0x 5.0.17 (scarthgap)`, **MockbaMod activo**, SSH en `force.local` | [Force] 2026-10-29 |
 | El SoC es un RK3288; `CONFIG_SND_USB_AUDIO=y` | [ext] mpc-vst-plugins `NOTES.md` |
 | Con su códec interno (ADA2), MPC abre **reproducción 4 ch y captura 2 ch, S32_LE, 44100, periodo de 128** (buffers de 384 y 256), RW_INTERLEAVED. Su log: "Audio 44100Hz; 2-in; 4-out; 128sample buffer … filter=32" | [Force] |
 | Su USB host es un EHCI (`ff500000.usb`) detrás de su hub interno "Force Hub" (USB5537B). El gadget comparte ese bus con el SSD interno, el lector SD y la superficie de control. Los índices de las tarjetas ALSA cambian según lo que haya enchufado | [Force] |
@@ -501,12 +501,12 @@ Tus respuestas del 2026-10-29:
 | Cuántos dispositivos | **El máximo posible** | Canales 16 → 26 → 32 (F1b planificado); Pi 5 evaluada en F2b |
 | Licencia | **GPL-3.0-or-later** | `LICENSE` añadido; se puede reutilizar código GPL-3, Apache-2.0 y MIT |
 | Ordenador | **macOS, Windows y Linux** | F6a con una matriz en los tres; perfil ≤ 8 canales para Windows si hace falta |
-| SSH en la Force | **Sí**: `root@192.168.2.81`, por la Wi-Fi, con contraseña. La contraseña no se guarda en el repo | `tools/hosts/akai-force-probe.sh` (solo lectura) en cada paso de F1, con `FORCE_PASS` en el entorno |
+| SSH en la Force | **Sí**: `root@force.local`, por la Wi-Fi, con contraseña. La contraseña no se guarda en el repo | `tools/hosts/akai-force-probe.sh` (solo lectura) en cada paso de F1, con `FORCE_PASS` en el entorno |
 | Pi 5 | **No**: solo la Pi 4 con su fuente oficial | F1 y F2 en la Pi 4; F2b (comprar una Pi 5) es probable por el presupuesto FS |
 | Dispositivos de prueba | **Tarjeta de sonido USB, GP-150 y Tracker original con track3r-os en "10 OUT / 2 IN"** (no hay Tracker+) | Reparto de ejemplo de 18 entradas (objetivo 24×24); la tarjeta USB es la prueba sin perfil |
 
 Pendiente:
-1. **La Force no estaba en la red** el 2026-10-29 a las 15:50: en 192.168.2.0/24 solo respondían el router y el portátil. Cuando esté encendida y en la Wi-Fi, se ejecuta el primer `force-probe` (sin el gadget todavía, como línea base).
+1. **La Force no estaba en la red** el 2026-10-29 a las 15:50: en la red local solo respondían el router y el portátil. Cuando esté encendida y en la Wi-Fi, se ejecuta el primer `force-probe` (sin el gadget todavía, como línea base).
 2. **¿Tienes algún hub USB, mejor Multi-TT** (`lsusb -v` dice "TT per port")? Sirve para la prueba barata de F2 antes de pensar en la Pi 5.
 
 ---
